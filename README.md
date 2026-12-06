@@ -1,8 +1,9 @@
-# 番茄爆款写作插件 (`fanqie-writer`)
-
-将《AI 写小说全流程工作流（SOP 2.0）》升级为适配 **2026 番茄小说推荐算法 + 合规防封标准** 的 **SOP 3.0 插件套件**。
-
-> **AI 写作就是试错成本很低，现在基本每一本都必定签约！**
+<div align="center">
+  <img src="assets/logo.png" alt="fanqie-writer logo" width="128" />
+  <h1>番茄爆款写作插件 (<code>fanqie-writer</code>)</h1>
+  <p>将《AI 写小说全流程工作流（SOP 2.0）》升级为适配 <strong>2026 番茄小说推荐算法 + 合规防封标准</strong> 的 <strong>SOP 3.0 插件套件</strong>。</p>
+  <p><strong>AI 写作就是试错成本很低，现在基本每一本都必定签约！</strong></p>
+</div>
 
 ## 实战反馈
 

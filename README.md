@@ -33,15 +33,19 @@
 | **10 章打包校验脚本** | `skills/fanqie-writer/scripts/merge_and_verify.py` | 零依赖合并 `第XXX章_标题.md` 为上传包，核对连号/字数/去重/全批审计，兼容本地 `prepare_upload.py` |
 | **算法与合规参考库** | `skills/fanqie-writer/references/` | 2026 算法漏斗阈值、合规防封细则、男女频完整标签库与书名/简介公式 |
 
-## 安装方式（支持 Windows / macOS / Linux）
+## 安装方式（支持 Windows / macOS / Linux & 网页端 Gemini）
 
-本插件为纯 Markdown + 零外部依赖 Python 3 脚本，**Windows、macOS、Linux 全平台通用**（需本机安装 Python 3.9+）。
+本插件为纯 Markdown + 零外部依赖 Python 3 脚本，**Windows、macOS、Linux 全平台通用**（本地运行审计脚本需 Python 3.9+）。
 
+### 方式一：本地安装到 Antigravity 插件目录（推荐）
 1. 前往本仓库 [Releases](https://github.com/xfan479/fanqie-writer/releases) 下载最新压缩包 `fanqie-writer-v1.0.0.zip`（或直接 `git clone` 本仓库）。
 2. 解压到 Antigravity 插件目录：
    - **macOS / Linux**：`~/.gemini/config/plugins/fanqie-writer`
    - **Windows**：`%USERPROFILE%\.gemini\config\plugins\fanqie-writer`
 3. 重启或在 Antigravity 中重新加载插件即可生效。
+
+### 方式二：直接导入网页端 Gemini 使用
+- 也可以直接把下载的插件压缩包（`fanqie-writer-v1.0.0.zip`）导入**网页端 Gemini**，模型选择 **Neon**，即可直接按插件内的 SOP 3.0 流程创作。
 
 ## 快速使用
 

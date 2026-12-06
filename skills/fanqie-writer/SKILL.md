@@ -149,8 +149,9 @@ description: 番茄小说 2026 算法对齐 + 合规防封长篇写作全流程�
 ### 5.3 落盘必过脚本审计（第一闸门）
 每写完 1 批（建议第 1–3 章单独先跑，后续每 3–5 章一批），立即执行本插件内置审计脚本：
 
-```powershell
-python "C:\Users\Administrator\.gemini\config\plugins\fanqie-writer\skills\fanqie-writer\scripts\audit_chapter.py" "<章节文件或正文目录路径>" --markdown
+```bash
+# macOS / Linux（Windows 将 python3 换为 python，~ 换为 %USERPROFILE%）
+python3 ~/.gemini/config/plugins/fanqie-writer/skills/fanqie-writer/scripts/audit_chapter.py "<章节文件或正文目录路径>" --markdown
 ```
 - 古言/历史架空类追加 `--historical-fictional` 开启真实朝代/敏感词防穿帮检测；
 - 任何出现 `FAIL` 的章节必须**当场定点改写并复跑至全员 `PASS`**。
@@ -181,10 +182,11 @@ python "C:\Users\Administrator\.gemini\config\plugins\fanqie-writer\skills\fanqi
 ### 7.1 一键合并与全量校验
 每满 10 章，运行插件打包脚本（自动校验连号、单章红线并输出干净的 UTF-8 上传 TXT）：
 
-```powershell
-python "C:\Users\Administrator\.gemini\config\plugins\fanqie-writer\skills\fanqie-writer\scripts\merge_and_verify.py" "<第X卷/正文 目录>" --start 1 --end 10 --output "<第X卷/待上传_第001-010章.txt>"
+```bash
+# macOS / Linux（Windows 将 python3 换为 python，~ 换为 %USERPROFILE%）
+python3 ~/.gemini/config/plugins/fanqie-writer/skills/fanqie-writer/scripts/merge_and_verify.py "<第X卷/正文 目录>" --start 1 --end 10 --output "<第X卷/待上传_第001-010章.txt>"
 ```
-若本地存在 `D:\Knowledge\Ien_Knowledge\番茄小说\Skill\fanqie-auto-uploader\scripts\prepare_upload.py`，可顺手补跑一次 `prepare_upload.py` 确认与上传器 100% 兼容。
+若本地配有 `fanqie-auto-uploader` 的 `prepare_upload.py`，可顺手补跑一次确认与上传器 100% 兼容。
 
 ### 7.2 发布与首秀运营节奏
 - **人工终审与合规发布**：每批上传前建议作者快速朗读一遍，修正拗口句并按平台规范定时发布（推荐卡 **12:00** 或 **20:00**，稳更 4,000–6,000 字/日）。

@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""番茄小说章节硬红线与去AI味/合规量化审计器（零外部依赖）
+"""番茄小说章节硬红线与四维深层去AI味/合规量化审计器（零外部依赖 · SOP 3.1）
 
 检查维度：
 1. 首行格式校验（「第X章 标题」，无 Markdown # 前缀）
 2. 净字数甜点区检查（目标 2100-2350，硬区间 2000-2600）
 3. 手机竖屏段落长度检查（>110 警告，>125 红线 FAIL）
 4. 连续无对话纯描写块检查（>220 字告警）
-5. AI 高频黑名单词清零检查
-6. 心理直白说明词（作者替角色思考）清零检查
-7. 句长节奏多样性（Burstiness）与听书拗口长句检查
-8. 对话占比与段首重复率检查
-9. 第 1 章“首页见山”（前 100 字入场 + 第 300 字首屏钩子）专项检查
-10. 弱“态度宣告”章末钩子预警
-11. 基础合规防封与（可选）架空朝代穿帮检查
+5. AI 高频黑名单词清零 + 阈值化排比翻案句式（「不是…而是…」单章 ≥2 次 FAIL，1 次 WARN 核查虚空立靶）
+6. 四维深层伪人逻辑与二次 AI 味检测（占位符逻辑/虚空立靶/单字无参照比较/承诺陪伴导师腔/重动词抽象宾语/情绪跳步/翻译腔/失真小数/二次 AI 味 FAIL）
+7. 心理直白说明词（作者替角色思考）清零检查
+8. 句长节奏观察（仅作观察，防硬砍短句长出二次 AI 味）与听书拗口长句检查
+9. 对话占比与段首重复率检查
+10. 第 1 章“首页见山”（前 100 字入场 + 第 300 字首屏钩子）专项检查
+11. 弱“态度宣告”章末钩子预警
+12. 基础合规防封与（可选）架空朝代穿帮检查
 
 退出码：0 = 全部通过（PASS / WARN）；1 = 存在红线失败项（FAIL）
 """
@@ -61,10 +62,43 @@ AI_BLACKLIST = [
     "大理石青砖",
 ]
 
-AI_PATTERN_BLACKLIST = [
-    ("排比套话(不是…而是…)", re.compile(r"不是[^，。！？\n]{1,18}而是")),
-    ("排比套话(不仅…更是…)", re.compile(r"不仅[^，。！？\n]{1,18}更是")),
-    ("排比套话(既是…又是…)", re.compile(r"既是[^，。！？\n]{1,18}又是")),
+# 阈值化排比翻案句式（单章 2200 字内 1 次 WARN 核查虚空立靶，≥2 次 FAIL）
+AI_PATTERN_THRESHOLD = [
+    ("排比翻案(不是…而是…)", re.compile(r"不是[^。！？\n]{1,22}[，,]?\s*而是")),
+    ("排比套话(不仅…更是…)", re.compile(r"不仅[^。！？\n]{1,22}[，,]?\s*更是")),
+    ("排比套话(既是…又是…)", re.compile(r"既是[^。！？\n]{1,22}[，,]?\s*又是")),
+]
+
+# 四维深层伪人逻辑与二次 AI 味检测
+SECONDARY_AI_PATTERNS = [
+    ("二次AI味(我认+不是…是…)", re.compile(r"我认[。！!，, ]*(?:这)?不是[^，。！？\n]{1,16}[，, ]*(?:而)?是")),
+    ("二次AI味(装酷定义反差)", re.compile(r"不是[^，。！？\n]{1,10}[“\"「]?写[”\"」]?出来的.{0,6}是[^，。！？\n]{1,10}[“\"「]?长[”\"」]?出来的")),
+]
+
+PROMISE_MENTOR_PATTERNS = [
+    ("承诺认错腔", re.compile(r"(?:这账我认|我先接住|这话我收下了)")),
+    ("空心陪伴腔", re.compile(r"(?:睡吧[，, ]*我守着|你去[，, ]*我跟|我不拦你[，, ]*也不催你)")),
+    ("导师点评爹味", re.compile(r"(?:这句话稳|接得漂亮|这话我不接|是别人告诉你的[，, ]*还是你自己想明白的)")),
+]
+
+EMOTION_LEAP_PATTERNS = [
+    ("情绪跳步(怕，但更怕)", re.compile(r"[怕痛累苦恨][，, ]*但更(?:怕|多的是|痛|深的是)")),
+    ("情绪跳步(难过/累+升华)", re.compile(r"(?:难过[，, ]*但更多的是释然|累[，, ]*但值得)")),
+    ("情绪跳步(不是不X，是Y)", re.compile(r"不是不[爱想怕恨懂][，, ]*是")),
+]
+
+DEEP_PSEUDO_PATTERNS = [
+    ("占位符逻辑句", re.compile(r"(?:中间一环|最终落点|两头都不沾|连起来的那条线|在逻辑上却)")),
+    ("虚空立靶否定", re.compile(r"(?:没有[^，。！？\n]{1,14}[，, ]*不等于|别把顺序读反|看似[^，。！？\n]{1,14}实则)")),
+    ("无参照质感比较", re.compile(r"(?:比刚才[稳轻重沉平直]|比之前那版[稳轻重沉平直])")),
+    ("重动词配抽象宾语", re.compile(r"(?:死死锁住|掰开揉碎|一刀切开.{0,4}(?:表象|表面|真相)|戳人肺管子)")),
+    ("失真精度小数", re.compile(r"(?<!\d)\d+\.[1-46-9]\s*秒")),
+]
+
+TRANSLATIONESE_PATTERNS = [
+    ("翻译腔(对于…来说)", re.compile(r"对于[^，。！？\n]{1,12}来说")),
+    ("翻译腔(当…时)", re.compile(r"当[^，。！？\n]{2,18}时[，, ]")),
+    ("书面冗余(基于/进行)", re.compile(r"基于[^，。！？\n]{1,12}(?:进行|开展|实现)")),
 ]
 
 PSYCH_TELLING_PATTERNS = [
@@ -203,18 +237,60 @@ def audit_single_file(
     if long_desc_blocks > 0:
         warnings.append(f"检测到 {long_desc_blocks} 处连续 >220 字无对话/无心声纯描写块，建议切入动作或台词")
 
-    # AI 黑名单词检查
+    # AI 黑名单词 + 阈值化排比翻案 + 四维深层伪人逻辑与二次 AI 味检查
     blacklist_hits: list[dict[str, Any]] = []
     for kw in AI_BLACKLIST:
         blacklist_hits.extend(find_snippets(body_paras, re.compile(re.escape(kw)), f"黑名单:{kw}"))
-    for label, pat in AI_PATTERN_BLACKLIST:
-        blacklist_hits.extend(find_snippets(body_paras, pat, label))
     # 破折号滥用检查
     dash_count = body_text.count("——")
     if dash_count > 12:
         warnings.append(f"破折号「——」偏多（共 {dash_count} 处，建议 ≤ 12 处，防机械腔）")
     if blacklist_hits:
         fails.append(f"命中 AI 高频黑名单 {len(blacklist_hits)} 处")
+
+    pattern_hits: list[dict[str, Any]] = []
+    for label, pat in AI_PATTERN_THRESHOLD:
+        pattern_hits.extend(find_snippets(body_paras, pat, label))
+    if len(pattern_hits) >= 2:
+        fails.append(f"单章排比/翻案句式超标（共 {len(pattern_hits)} 处，硬红线单章 < 2 处）")
+    elif pattern_hits:
+        warnings.append(f"单章出现 1 处「{pattern_hits[0]['match']}」：核查是否虚空立靶（反驳没人说过的观点）")
+
+    secondary_ai_hits: list[dict[str, Any]] = []
+    for label, pat in SECONDARY_AI_PATTERNS:
+        secondary_ai_hits.extend(find_snippets(body_paras, pat, label))
+    if secondary_ai_hits:
+        fails.append(f"命中二次 AI 味装酷短句模板 {len(secondary_ai_hits)} 处，必须拆骨架重写")
+
+    promise_mentor_hits: list[dict[str, Any]] = []
+    for label, pat in PROMISE_MENTOR_PATTERNS:
+        promise_mentor_hits.extend(find_snippets(body_paras, pat, label))
+    if len(promise_mentor_hits) >= 2:
+        fails.append(f"单章命中空心承诺腔/陪伴腔/导师爹味 {len(promise_mentor_hits)} 处（缺乏铺垫极其出戏）")
+    elif promise_mentor_hits:
+        warnings.append(f"检测到 1 处承诺腔/陪伴腔/导师爹味（{promise_mentor_hits[0]['match']}），建议改为自然具体行动")
+
+    emotion_leap_hits: list[dict[str, Any]] = []
+    for label, pat in EMOTION_LEAP_PATTERNS:
+        emotion_leap_hits.extend(find_snippets(body_paras, pat, label))
+    if len(emotion_leap_hits) >= 2:
+        fails.append(f"单章情绪跳步过密（{len(emotion_leap_hits)} 处「怕，但更怕/不是不…是…」）：角色当众自我解剖，补真实停顿或嘴硬动作")
+    elif emotion_leap_hits:
+        warnings.append(f"检测到 1 处情绪跳步（{emotion_leap_hits[0]['match']}），建议补角色消化情绪的微动作")
+
+    deep_pseudo_hits: list[dict[str, Any]] = []
+    for label, pat in DEEP_PSEUDO_PATTERNS:
+        deep_pseudo_hits.extend(find_snippets(body_paras, pat, label))
+    if len(deep_pseudo_hits) >= 3:
+        fails.append(f"单章深层伪人表达（占位符逻辑/虚空立靶/无参照比较/重动词抽象宾语）累计 {len(deep_pseudo_hits)} 处超标")
+    elif deep_pseudo_hits:
+        warnings.append(f"检测到 {len(deep_pseudo_hits)} 处深层伪人表达（占位符逻辑/虚空立靶/重动词抽象宾语/失真小数），建议拆骨架重写")
+
+    trans_hits: list[dict[str, Any]] = []
+    for label, pat in TRANSLATIONESE_PATTERNS:
+        trans_hits.extend(find_snippets(body_paras, pat, label))
+    if len(trans_hits) >= 3:
+        warnings.append(f"单章翻译腔/书面结构偏密（共 {len(trans_hits)} 处「对于…来说/当…时/基于…进行」），建议改回口语顺叙")
 
     # 心理直白说明词检查
     psych_hits: list[dict[str, Any]] = []
@@ -257,7 +333,7 @@ def audit_single_file(
     if len(long_sentences) >= 4:
         warnings.append(f"存在 {len(long_sentences)} 句超长句（>48 字），朗读听书易卡顿，建议拆分短句")
     if sentences and std_sent_len < 6.0:
-        warnings.append(f"句长方差偏低（σ={std_sent_len}），文本节奏过于均质像机器切片，建议拉大短句与中句交替")
+        warnings.append(f"【仅作观察】句长方差偏低（σ={std_sent_len}）：先查是否连续多句骨架雷同；切忌为了拉高方差硬砍成装酷短句（易长出二次 AI 味）")
 
     # 段首重复率检测
     consecutive_same_start = 0
@@ -321,12 +397,19 @@ def audit_single_file(
             "dialogue_ratio": dialogue_ratio,
             "avg_sentence_len": avg_sent_len,
             "sentence_len_std": std_sent_len,
+            "deep_ai_count": len(secondary_ai_hits) + len(promise_mentor_hits) + len(emotion_leap_hits) + len(deep_pseudo_hits),
             "dash_count": dash_count,
             "ch1_first_page": ch1_check,
         },
         "details": {
             "hard_long_paras": hard_long_paras,
             "blacklist_hits": blacklist_hits,
+            "pattern_hits": pattern_hits,
+            "secondary_ai_hits": secondary_ai_hits,
+            "promise_mentor_hits": promise_mentor_hits,
+            "emotion_leap_hits": emotion_leap_hits,
+            "deep_pseudo_hits": deep_pseudo_hits,
+            "translationese_hits": trans_hits,
             "psych_hits": psych_hits,
             "compliance_hits": compliance_hits,
             "historical_hits": historical_hits,
@@ -372,6 +455,12 @@ def render_markdown(reports: list[dict[str, Any]]) -> str:
             d = r.get("details", {})
             for key, title in [
                 ("blacklist_hits", "黑名单命中明细"),
+                ("secondary_ai_hits", "二次 AI 味命中明细"),
+                ("pattern_hits", "排比/翻案句式明细"),
+                ("promise_mentor_hits", "承诺/陪伴/导师腔明细"),
+                ("emotion_leap_hits", "情绪跳步明细"),
+                ("deep_pseudo_hits", "深层伪人表达明细"),
+                ("translationese_hits", "翻译腔/书面结构明细"),
                 ("psych_hits", "心理直白词明细"),
                 ("compliance_hits", "合规高危词明细"),
                 ("historical_hits", "真实历史词明细"),

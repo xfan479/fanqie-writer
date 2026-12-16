@@ -1,7 +1,7 @@
 <div align="center">
   <img src="assets/logo.png" alt="fanqie-writer logo" width="128" />
   <h1>番茄爆款写作插件 (<code>fanqie-writer</code>)</h1>
-  <p>将《AI 写小说全流程工作流（SOP 2.0）》升级为适配 <strong>2026 番茄小说推荐算法 + 合规防封标准</strong> 的 <strong>SOP 3.1 插件套件（v1.1.0）</strong>：新增新人/小号黑马 Outlier 共识对标、四维深层去 AI 味与防二次 AI 味、个人语言指纹锚定与 EAAR 单变量复盘。</p>
+  <p>将《AI 写小说全流程工作流（SOP 2.0）》升级为适配 <strong>2026 番茄小说推荐算法 + 合规防封标准</strong> 的 <strong>SOP 3.2 插件套件（v1.2.0）</strong>：新增新人/小号黑马 Outlier 共识对标、<strong>选题精算（情绪底盘 × 三正交 × 六维打分 × 首屏样稿 × 责编盲审）</strong>、四维深层去 AI 味与防二次 AI 味、个人语言指纹锚定与 EAAR 单变量复盘。</p>
   <p><strong>AI 写作就是试错成本很低，现在基本每一本都必定签约！</strong></p>
 </div>
 
@@ -26,30 +26,32 @@
 
 | 组件 | 路径 | 作用 |
 | :--- | :--- | :--- |
-| **核心工作流 Skill** | `skills/fanqie-writer/SKILL.md` | SOP 3.1 全链路 8 步闭环（新人小号黑马 Outlier 共识对标、差异化三选二卡口、个人语言指纹 + 三层热记忆账本、多书名 A/B 包、EAAR 单变量复盘） |
+| **核心工作流 Skill** | `skills/fanqie-writer/SKILL.md` | SOP 3.2 全链路 8 步闭环（新人小号黑马 Outlier 共识对标、选题精算与差异化三选二卡口、个人语言指纹 + 三层热记忆账本、多书名 A/B 包、EAAR 单变量复盘） |
 | **常驻写作纪律 Rule** | `rules/AGENTS.md` | 仅在写小说任务中生效：四件套极简读档、5 章换窗热存档、防二次 AI 味与合规防封底线、强制落盘跑审计脚本 |
 | **毒舌责编 Agent** | `agents/fanqie-editor.md` | 独立盲审子 Agent，按 2026 番茄编辑与读者视角挑刺（前 100/300 字第一页、黄金三章、四维深层去 AI 味与防二次 AI 味、黑马共识度与同质化毒点） |
 | **章节量化审计脚本** | `skills/fanqie-writer/scripts/audit_chapter.py` | 零依赖 Python 脚本：检测字数、单段上限、AI 黑名单、阈值化「不是…，而是…」、四维底层伪人逻辑（承诺陪伴腔/情绪跳步/占位符逻辑/虚空立靶/重动词抽象宾语/失真小数）、二次 AI 味拦截、心理直白词、句长观察、对话占比、前 300 字钩子与合规红线 |
-| **10 章打包校验脚本** | `skills/fanqie-writer/scripts/merge_and_verify.py` | 零依赖合并 `第XXX章_标题.md` 为上传包，核对连号/字数/去重/全批审计，兼容本地 `prepare_upload.py` |
-| **算法与合规参考库** | `skills/fanqie-writer/references/` | 2026 算法漏斗阈值、合规防封细则、男女频完整标签库与书名/简介公式 |
+| **10 章打包校验脚本** | `skills/fanqie-writer/scripts/merge_and_verify.py` | 零依赖合并 `第XXX章_标题.md` / `第一章_标题.md` 为上传包，核对连号/字数/去重/全批审计，列出无法识别章号的文件，可选联调 `prepare_upload.py`（`--uploader`） |
+| **审计阈值配置** | 书目录下 `fanqie.config.json`（可选） | 按书覆盖字数/段长/软黑名单阈值、追加禁词或放行词，示例见 `SKILL.md` Step 5.3 |
+| **回归测试** | `tests/test_scripts.py` + `.github/workflows/tests.yml` | 标准库 unittest，GitHub Actions 在 Windows / macOS / Linux × Python 3.9 / 3.13 上自动跑 |
+| **算法与合规参考库** | `skills/fanqie-writer/references/` | 2026 算法漏斗阈值、合规防封细则、男女频完整标签库与书名/简介公式；`topic-selection.md` 为选题精算手册（情绪底盘、需求证据、三正交、六维评分卡、决策表、数据回验） |
 
 ## 安装方式（支持 Windows / macOS / Linux & 网页端 Gemini）
 
 本插件为纯 Markdown + 零外部依赖 Python 3 脚本，**Windows、macOS、Linux 全平台通用**（本地运行审计脚本需 Python 3.9+）。
 
 ### 方式一：本地安装到 Antigravity 插件目录（推荐）
-1. 前往本仓库 [Releases](https://github.com/xfan479/fanqie-writer/releases) 下载最新压缩包 `fanqie-writer-v1.1.0.zip`（或直接 `git clone` 本仓库）。
+1. 前往本仓库 [Releases](https://github.com/xfan479/fanqie-writer/releases) 下载最新版本压缩包（或直接 `git clone` 本仓库）。
 2. 解压到 Antigravity 插件目录：
    - **macOS / Linux**：`~/.gemini/config/plugins/fanqie-writer`
    - **Windows**：`%USERPROFILE%\.gemini\config\plugins\fanqie-writer`
 3. 重启或在 Antigravity 中重新加载插件即可生效。
 
 ### 方式二：直接导入网页端 Gemini 使用
-- 也可以直接把下载的插件压缩包（`fanqie-writer-v1.1.0.zip`）导入**网页端 Gemini**，模型选择 **Neon**，即可直接按插件内的 SOP 3.1 流程创作。
+- 也可以直接把下载的插件压缩包导入**网页端 Gemini**，模型选择 **Neon**，即可直接按插件内的 SOP 3.2 流程创作。
 
 ## 快速使用
 
-1. **新书立项**：直接说“用番茄写作插件帮我拆标并立项新书”，附上对标书名/链接或你想写的方向。
+1. **新书立项**：直接说“用番茄写作插件帮我拆标并立项新书”，附上对标书名/链接或你想写的方向。插件会先提炼情绪底盘、再出 3 个正交选题（10 件套 + 前 300 字首屏样稿 + 六维评分），过责编盲审后才让你三选一。
 2. **推进细纲与正文**：写每批章节时会自动读取“四件套”（核心设定集 + 动态状态账本 + 本章细纲 + 下章开场），写完自动运行 `audit_chapter.py`。
 3. **盲审把关**：前 3 章、第 10 章（申签前）、第 40 章（点推荐前）触发 `fanqie-editor` 独立毒舌复审。
 4. **打包上传**：每满 10 章运行 `merge_and_verify.py` 生成干净的 UTF-8 TXT 并校验通过。

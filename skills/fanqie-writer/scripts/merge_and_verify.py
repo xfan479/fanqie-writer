@@ -6,7 +6,10 @@
 2. 校验章号连续性（防漏章、重号）
 3. 合并前逐章调用 audit_chapter.py 的硬红线审计（任一章节 FAIL 默认阻断打包，可用 --force 覆盖）
 4. 自动清洗多余空行、行尾空格与误加的 Markdown 标题前缀，输出标准 UTF-8 合并上传包
-5. 兼容检测本地 fanqie-auto-uploader 的 prepare_upload.py，给出一步联调指令
+5. 可选联调 fanqie-auto-uploader 的 prepare_upload.py（--uploader 或环境变量 FANQIE_UPLOADER_SCRIPT），给出一步联调指令
+6. 共用 audit_chapter.py 的阈值配置（fanqie.config.json / 命令行参数），支持中文数字章号文件名，无法解析章号的文件会在结果中列出
+
+退出码：0 = 打包成功；1 = 校验失败（漏章/重号/红线 FAIL）；2 = 参数/路径/配置错误
 """
 from __future__ import annotations
 
@@ -21,20 +24,26 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from audit_chapter import audit_single_file, count_net_chars, read_text_auto  # noqa: E402
+from audit_chapter import (  # noqa: E402
+    add_threshold_args,
+    audit_single_file,
+    count_net_chars,
+    load_settings,
+    parse_chapter_number,
+    read_text_auto,
+    threshold_overrides,
+)
 
-FILE_CHAPTER_RE = re.compile(r"第(\d+)章")
+UPLOADER_ENV = "FANQIE_UPLOADER_SCRIPT"
 
 
 def extract_chapter_number(path: Path) -> int | None:
-    m = FILE_CHAPTER_RE.search(path.name)
-    if m:
-        return int(m.group(1))
+    num = parse_chapter_number(path.name)
+    if num is not None:
+        return num
     first_line = read_text_auto(path).strip().splitlines()[:1]
     if first_line:
-        m2 = FILE_CHAPTER_RE.search(first_line[0])
-        if m2:
-            return int(m2.group(1))
+        return parse_chapter_number(first_line[0])
     return None
 
 
@@ -63,8 +72,9 @@ def main() -> int:
     parser.add_argument("--start", type=int, default=1, help="起始章号（默认 1）")
     parser.add_argument("--end", type=int, default=9999, help="结束章号（默认不限）")
     parser.add_argument("--output", required=True, help="合并输出的 UTF-8 TXT 路径")
-    parser.add_argument("--historical-fictional", action="store_true", help="开启架空古言真实朝代词检查")
+    add_threshold_args(parser)
     parser.add_argument("--force", action="store_true", help="即使有章节未过硬红线也强制打包（不推荐）")
+    parser.add_argument("--uploader", help=f"fanqie-auto-uploader 的 prepare_upload.py 路径（也可用环境变量 {UPLOADER_ENV}）")
     args = parser.parse_args()
 
     src_dir = Path(args.source_dir).expanduser().resolve()
@@ -72,18 +82,28 @@ def main() -> int:
         sys.stderr.write(f"正文目录不存在：{src_dir}\n")
         return 2
 
+    try:
+        settings, cfg = load_settings(src_dir, args.config, threshold_overrides(args))
+    except ValueError as exc:
+        sys.stderr.write(f"{exc}\n")
+        return 2
+
     indexed: dict[int, list[Path]] = {}
+    skipped_files: list[str] = []
     for p in src_dir.iterdir():
         if not p.is_file() or p.suffix.lower() not in (".md", ".txt"):
             continue
         num = extract_chapter_number(p)
         if num is None:
+            skipped_files.append(p.name)
             continue
         if args.start <= num <= args.end:
             indexed.setdefault(num, []).append(p)
 
     if not indexed:
         sys.stderr.write(f"目录 {src_dir} 在第 {args.start}-{args.end} 章范围内未匹配到任何章节文件。\n")
+        if skipped_files:
+            sys.stderr.write(f"以下文件无法解析章号已跳过：{', '.join(sorted(skipped_files))}\n")
         return 2
 
     duplicates = {k: [str(x.name) for x in v] for k, v in indexed.items() if len(v) > 1}
@@ -97,6 +117,7 @@ def main() -> int:
             "error": "章节编号校验失败（存在重号或漏章）",
             "duplicates": duplicates,
             "missing_chapters": missing,
+            "skipped_files": sorted(skipped_files),
         })
         return 1
 
@@ -107,7 +128,7 @@ def main() -> int:
 
     for num in sorted_nums:
         fp = indexed[num][0]
-        res = audit_single_file(fp, historical_fictional=args.historical_fictional)
+        res = audit_single_file(fp, **settings)
         audit_results.append(res)
         if res["status"] == "FAIL":
             failed_chapters.append({"chapter": num, "file": fp.name, "fails": res["fails"]})
@@ -125,6 +146,7 @@ def main() -> int:
             "ok": False,
             "error": "存在未通过红线审计的章节，已阻断打包（请先返修或显式传入 --force）",
             "failed_chapters": failed_chapters,
+            "skipped_files": sorted(skipped_files),
         })
         return 1
 
@@ -136,17 +158,23 @@ def main() -> int:
     result = {
         "ok": True,
         "output": str(out_path),
+        "config": str(cfg) if cfg else None,
         "chapter_range": f"{sorted_nums[0]}-{sorted_nums[-1]}",
         "total_chapters": len(chapter_stats),
         "total_net_chars": total_chars,
         "average_chars": round(total_chars / len(chapter_stats), 1),
         "failed_chapters_bypassed": failed_chapters if args.force else [],
+        "skipped_files": sorted(skipped_files),
         "chapters": chapter_stats,
     }
 
-    uploader_script = Path(r"D:\Knowledge\Ien_Knowledge\番茄小说\Skill\fanqie-auto-uploader\scripts\prepare_upload.py")
-    if uploader_script.exists():
-        result["next_prepare_upload_cmd"] = f'python "{uploader_script}" "{out_path}"'
+    uploader_raw = args.uploader or os.environ.get(UPLOADER_ENV)
+    if uploader_raw:
+        uploader_script = Path(uploader_raw).expanduser()
+        if uploader_script.is_file():
+            result["next_prepare_upload_cmd"] = f'"{sys.executable}" "{uploader_script}" "{out_path}"'
+        else:
+            result["uploader_warning"] = f"未找到 prepare_upload.py：{uploader_script}"
 
     emit_utf8(result)
     return 0

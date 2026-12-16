@@ -15,7 +15,10 @@
 11. 弱“态度宣告”章末钩子预警
 12. 基础合规防封与（可选）架空朝代穿帮检查
 
-退出码：0 = 全部通过（PASS / WARN）；1 = 存在红线失败项（FAIL）
+可选配置：在书目录（或其上 4 级内任一目录）放置 fanqie.config.json 覆盖默认阈值，
+命令行参数优先于配置文件。可用键见 DEFAULT_SETTINGS。
+
+退出码：0 = 全部通过（PASS / WARN）；1 = 存在红线失败项（FAIL）；2 = 参数/路径/配置错误
 """
 from __future__ import annotations
 
@@ -29,17 +32,31 @@ import sys
 from pathlib import Path
 from typing import Any
 
-CHAPTER_HEADER_RE = re.compile(r"^第[0-9零一二三四五六七八九十百千万两]+章\s+\S+")
-CHAPTER_NUM_RE = re.compile(r"^第([0-9]+)章")
+CN_NUM_CHARS = "0-9０-９零〇一二三四五六七八九十百千万两"
+CHAPTER_HEADER_RE = re.compile(rf"^第[{CN_NUM_CHARS}]+章\s+\S+")
+CHAPTER_NUM_RE = re.compile(rf"第([{CN_NUM_CHARS}]+)章")
 DIALOGUE_RE = re.compile(r"[“\"「『]([^”\"」』]+)[”\"」』]")
+INNER_VOICE_RE = re.compile(r"【[^】\n]*】")
+
+CONFIG_FILENAME = "fanqie.config.json"
+DEFAULT_SETTINGS: dict[str, Any] = {
+    "min_chars": 2000,
+    "max_chars": 2600,
+    "sweet_min": 2100,
+    "sweet_max": 2350,
+    "warn_para_len": 110,
+    "hard_para_len": 125,
+    "soft_blacklist_fail": 3,
+    "historical_fictional": False,
+    "extra_blacklist": [],
+    "allow_words": [],
+}
 SENTENCE_SPLIT_RE = re.compile(r"[。！？!?…\n]+")
 
+# 硬黑名单：命中 1 次即 FAIL
 AI_BLACKLIST = [
     "极其",
     "极度",
-    "物理",
-    "瞬间",
-    "顶级",
     "恐怖如斯",
     "倒吸一口凉气",
     "倒吸了一口凉气",
@@ -60,6 +77,13 @@ AI_BLACKLIST = [
     "血液冻结",
     "理智烧成灰烬",
     "大理石青砖",
+]
+
+# 软黑名单：有正常用法（物理老师/瞬间移动/顶级食材），单章累计 ≥ soft_blacklist_fail 次才 FAIL，否则 WARN
+SOFT_BLACKLIST = [
+    "物理",
+    "瞬间",
+    "顶级",
 ]
 
 # 阈值化排比翻案句式（单章 2200 字内 1 次 WARN 核查虚空立靶，≥2 次 FAIL）
@@ -153,6 +177,92 @@ def count_net_chars(text: str) -> int:
     return len(re.sub(r"\s+", "", text))
 
 
+_CN_DIGITS = {"零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+_CN_UNITS = {"十": 10, "百": 100, "千": 1000, "万": 10000}
+
+
+def chinese_to_int(raw: str) -> int | None:
+    """把「12」「１２」「十二」「一百零五」「两千」等章号转为整数，无法解析返回 None。"""
+    if not raw:
+        return None
+    if raw.isdigit():
+        return int(raw)
+    total = section = number = 0
+    for ch in raw:
+        if ch in _CN_DIGITS:
+            number = _CN_DIGITS[ch]
+        elif ch in _CN_UNITS:
+            unit = _CN_UNITS[ch]
+            if unit == 10000:
+                total += (section + number) * unit
+                section = 0
+            else:
+                section += (number or 1) * unit
+            number = 0
+        else:
+            return None
+    return total + section + number
+
+
+def parse_chapter_number(text: str) -> int | None:
+    """从文件名或首行中解析「第X章」章号（支持阿拉伯/全角/中文数字）。"""
+    m = CHAPTER_NUM_RE.search(text or "")
+    return chinese_to_int(m.group(1)) if m else None
+
+
+def strip_dialogue(para: str) -> str:
+    """去掉引号对白与【】心声，只保留叙述文字（角色台词里说「我觉得」是正常口语）。"""
+    return INNER_VOICE_RE.sub("【】", DIALOGUE_RE.sub("“”", para))
+
+
+def find_config(start: Path) -> Path | None:
+    cur = start if start.is_dir() else start.parent
+    for _ in range(5):
+        cand = cur / CONFIG_FILENAME
+        if cand.is_file():
+            return cand
+        if cur.parent == cur:
+            break
+        cur = cur.parent
+    return None
+
+
+def load_settings(
+    target: Path,
+    config_path: str | None = None,
+    overrides: dict[str, Any] | None = None,
+) -> tuple[dict[str, Any], Path | None]:
+    """合并默认值 → fanqie.config.json → 命令行覆盖值。配置非法时抛 ValueError。"""
+    settings = dict(DEFAULT_SETTINGS)
+    cfg: Path | None
+    if config_path:
+        cfg = Path(config_path).expanduser().resolve()
+        if not cfg.is_file():
+            raise ValueError(f"配置文件不存在：{cfg}")
+    else:
+        cfg = find_config(target)
+    if cfg:
+        try:
+            data = json.loads(read_text_auto(cfg))
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"配置文件不是合法 JSON：{cfg}（{exc}）") from exc
+        if not isinstance(data, dict):
+            raise ValueError(f"配置文件顶层必须是对象：{cfg}")
+        data = {k: v for k, v in data.items() if not str(k).startswith("_")}
+        unknown = sorted(set(data) - set(DEFAULT_SETTINGS))
+        if unknown:
+            raise ValueError(f"配置文件含未知键 {unknown}，可用键：{sorted(DEFAULT_SETTINGS)}")
+        settings.update(data)
+    for key, value in (overrides or {}).items():
+        if value is not None:
+            settings[key] = value
+    if not (settings["min_chars"] <= settings["sweet_min"] <= settings["sweet_max"] <= settings["max_chars"]):
+        raise ValueError("字数阈值需满足 min_chars ≤ sweet_min ≤ sweet_max ≤ max_chars")
+    if settings["warn_para_len"] > settings["hard_para_len"]:
+        raise ValueError("段长阈值需满足 warn_para_len ≤ hard_para_len")
+    return settings, cfg
+
+
 def find_snippets(paragraphs: list[str], pattern: re.Pattern[str], label: str) -> list[dict[str, Any]]:
     hits = []
     for idx, para in enumerate(paragraphs, start=1):
@@ -175,6 +285,11 @@ def audit_single_file(
     warn_para_len: int = 110,
     hard_para_len: int = 125,
     historical_fictional: bool = False,
+    sweet_min: int = 2100,
+    sweet_max: int = 2350,
+    soft_blacklist_fail: int = 3,
+    extra_blacklist: list[str] | None = None,
+    allow_words: list[str] | None = None,
 ) -> dict[str, Any]:
     raw = read_text_auto(path).replace("\r\n", "\n").replace("\r", "\n")
     lines = [ln.strip() for ln in raw.split("\n")]
@@ -205,8 +320,8 @@ def audit_single_file(
         fails.append(f"净正文过短：{net_chars} 字（红线 ≥ {min_chars} 字）")
     elif net_chars > max_chars:
         fails.append(f"净正文超长：{net_chars} 字（红线 ≤ {max_chars} 字）")
-    elif not (2100 <= net_chars <= 2350):
-        warnings.append(f"净正文 {net_chars} 字（在红线内，甜点区建议 2100-2350 字）")
+    elif not (sweet_min <= net_chars <= sweet_max):
+        warnings.append(f"净正文 {net_chars} 字（在红线内，甜点区建议 {sweet_min}-{sweet_max} 字）")
 
     # 单段长度检查
     hard_long_paras = []
@@ -238,9 +353,20 @@ def audit_single_file(
         warnings.append(f"检测到 {long_desc_blocks} 处连续 >220 字无对话/无心声纯描写块，建议切入动作或台词")
 
     # AI 黑名单词 + 阈值化排比翻案 + 四维深层伪人逻辑与二次 AI 味检查
+    allow = set(allow_words or [])
+    hard_words = [w for w in dict.fromkeys(AI_BLACKLIST + list(extra_blacklist or [])) if w and w not in allow]
     blacklist_hits: list[dict[str, Any]] = []
-    for kw in AI_BLACKLIST:
+    for kw in hard_words:
         blacklist_hits.extend(find_snippets(body_paras, re.compile(re.escape(kw)), f"黑名单:{kw}"))
+    soft_blacklist_hits: list[dict[str, Any]] = []
+    for kw in SOFT_BLACKLIST:
+        if kw in allow:
+            continue
+        soft_blacklist_hits.extend(find_snippets(body_paras, re.compile(re.escape(kw)), f"软黑名单:{kw}"))
+    if len(soft_blacklist_hits) >= soft_blacklist_fail:
+        fails.append(f"软黑名单词（物理/瞬间/顶级）单章累计 {len(soft_blacklist_hits)} 处（红线 < {soft_blacklist_fail} 处）")
+    elif soft_blacklist_hits:
+        warnings.append(f"软黑名单词出现 {len(soft_blacklist_hits)} 处，核查是否为 AI 腔用法（正常名词用法可加入 allow_words）")
     # 破折号滥用检查
     dash_count = body_text.count("——")
     if dash_count > 12:
@@ -293,9 +419,11 @@ def audit_single_file(
         warnings.append(f"单章翻译腔/书面结构偏密（共 {len(trans_hits)} 处「对于…来说/当…时/基于…进行」），建议改回口语顺叙")
 
     # 心理直白说明词检查
+    # 只查叙述文字：对白与【】心声里角色说「我觉得/我想」属于正常口语
+    narration_paras = [strip_dialogue(p) for p in body_paras]
     psych_hits: list[dict[str, Any]] = []
     for pat in PSYCH_TELLING_PATTERNS:
-        psych_hits.extend(find_snippets(body_paras, pat, "心理直白词"))
+        psych_hits.extend(find_snippets(narration_paras, pat, "心理直白词"))
     if psych_hits:
         fails.append(f"命中作者替角色思考/心理直白词 {len(psych_hits)} 处（请改用身体动作或外部观察）")
 
@@ -366,8 +494,10 @@ def audit_single_file(
 
     # 第 1 章专项：首页见山检查（前 100 字 + 第 300 字）
     ch1_check = None
-    m_num = CHAPTER_NUM_RE.match(header)
-    is_ch1 = (m_num and m_num.group(1) == "1") or header.startswith("第一章") or "第001章" in path.name
+    chapter_no = parse_chapter_number(header) if header_ok else None
+    if chapter_no is None:
+        chapter_no = parse_chapter_number(path.name)
+    is_ch1 = chapter_no == 1
     if is_ch1:
         compact = re.sub(r"\s+", "", body_text)
         first_100 = compact[:100]
@@ -387,6 +517,7 @@ def audit_single_file(
     return {
         "file": str(path),
         "header": header,
+        "chapter_no": chapter_no,
         "status": status,
         "fails": fails,
         "warnings": warnings,
@@ -404,6 +535,7 @@ def audit_single_file(
         "details": {
             "hard_long_paras": hard_long_paras,
             "blacklist_hits": blacklist_hits,
+            "soft_blacklist_hits": soft_blacklist_hits,
             "pattern_hits": pattern_hits,
             "secondary_ai_hits": secondary_ai_hits,
             "promise_mentor_hits": promise_mentor_hits,
@@ -421,18 +553,22 @@ def audit_single_file(
 def collect_files(target: Path) -> list[Path]:
     if target.is_file():
         return [target]
-    files = sorted(
-        [p for p in target.iterdir() if p.is_file() and p.suffix.lower() in (".md", ".txt")],
-        key=lambda p: p.name,
-    )
-    return files
+    candidates = [p for p in target.iterdir() if p.is_file() and p.suffix.lower() in (".md", ".txt")]
+
+    def sort_key(p: Path) -> tuple[int, str]:
+        num = parse_chapter_number(p.name)
+        return (num if num is not None else 10**9, p.name)
+
+    # 按章号排序，避免未补零时「第10章」排在「第2章」前面
+    return sorted(candidates, key=sort_key)
 
 
-def render_markdown(reports: list[dict[str, Any]]) -> str:
+def render_markdown(reports: list[dict[str, Any]], config_path: Path | None = None) -> str:
     lines = ["# 番茄小说章节量化审计报告", ""]
     passed = sum(1 for r in reports if r["status"] != "FAIL")
     failed = len(reports) - passed
     lines.append(f"- **审计章节数**：{len(reports)}（通过 {passed} / 未通过 {failed}）")
+    lines.append(f"- **阈值配置**：{config_path if config_path else '内置默认值'}")
     lines.append("")
     lines.append("| 文件 | 状态 | 净字数 | 最大段长 | 对话占比 | 句长σ | 失败项 | 警告项 |")
     lines.append("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |")
@@ -455,6 +591,7 @@ def render_markdown(reports: list[dict[str, Any]]) -> str:
             d = r.get("details", {})
             for key, title in [
                 ("blacklist_hits", "黑名单命中明细"),
+                ("soft_blacklist_hits", "软黑名单命中明细"),
                 ("secondary_ai_hits", "二次 AI 味命中明细"),
                 ("pattern_hits", "排比/翻案句式明细"),
                 ("promise_mentor_hits", "承诺/陪伴/导师腔明细"),
@@ -485,13 +622,36 @@ def emit_utf8(text: str) -> None:
         print(text)
 
 
+def add_threshold_args(parser: argparse.ArgumentParser) -> None:
+    """审计与打包脚本共用的阈值参数（默认 None = 取配置文件或内置默认值）。"""
+    parser.add_argument("--config", help=f"阈值配置文件路径（默认向上查找 {CONFIG_FILENAME}）")
+    parser.add_argument("--min-chars", type=int, help="单章最低净字数（默认 2000）")
+    parser.add_argument("--max-chars", type=int, help="单章最高净字数（默认 2600）")
+    parser.add_argument("--sweet-min", type=int, help="甜点区下限（默认 2100）")
+    parser.add_argument("--sweet-max", type=int, help="甜点区上限（默认 2350）")
+    parser.add_argument("--warn-para", type=int, help="单段字数告警线（默认 110）")
+    parser.add_argument("--hard-para", type=int, help="单段字数硬上限（默认 125）")
+    parser.add_argument("--soft-fail", type=int, help="软黑名单单章 FAIL 阈值（默认 3）")
+    parser.add_argument("--historical-fictional", action="store_true", default=None, help="开启全架空古言/历史穿帮词检测")
+
+
+def threshold_overrides(args: argparse.Namespace) -> dict[str, Any]:
+    return {
+        "min_chars": args.min_chars,
+        "max_chars": args.max_chars,
+        "sweet_min": args.sweet_min,
+        "sweet_max": args.sweet_max,
+        "warn_para_len": args.warn_para,
+        "hard_para_len": args.hard_para,
+        "soft_blacklist_fail": args.soft_fail,
+        "historical_fictional": args.historical_fictional,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="番茄小说章节硬红线与去AI味量化审计脚本")
     parser.add_argument("target", help="单个章节文件（.md/.txt）或包含章节的正文目录")
-    parser.add_argument("--min-chars", type=int, default=2000, help="单章最低净字数（默认 2000）")
-    parser.add_argument("--max-chars", type=int, default=2600, help="单章最高净字数（默认 2600）")
-    parser.add_argument("--hard-para", type=int, default=125, help="单段字数硬上限（默认 125）")
-    parser.add_argument("--historical-fictional", action="store_true", help="开启全架空古言/历史穿帮词检测")
+    add_threshold_args(parser)
     parser.add_argument("--markdown", action="store_true", help="输出 Markdown 报告（默认输出 JSON）")
     args = parser.parse_args()
 
@@ -500,26 +660,24 @@ def main() -> int:
         sys.stderr.write(f"路径不存在：{target}\n")
         return 2
 
+    try:
+        settings, cfg = load_settings(target, args.config, threshold_overrides(args))
+    except ValueError as exc:
+        sys.stderr.write(f"{exc}\n")
+        return 2
+
     files = collect_files(target)
     if not files:
         sys.stderr.write(f"未找到可审计的 .md/.txt 章节文件：{target}\n")
         return 2
 
-    reports = [
-        audit_single_file(
-            f,
-            min_chars=args.min_chars,
-            max_chars=args.max_chars,
-            hard_para_len=args.hard_para,
-            historical_fictional=args.historical_fictional,
-        )
-        for f in files
-    ]
+    reports = [audit_single_file(f, **settings) for f in files]
 
     if args.markdown:
-        emit_utf8(render_markdown(reports))
+        emit_utf8(render_markdown(reports, cfg))
     else:
         summary = {
+            "config": str(cfg) if cfg else None,
             "total": len(reports),
             "passed": sum(1 for r in reports if r["status"] != "FAIL"),
             "failed": sum(1 for r in reports if r["status"] == "FAIL"),

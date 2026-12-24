@@ -1,0 +1,343 @@
+{
+  "book_title": "恶劣占有！替嫁后被疯批摄政王强制爱了",
+  "characters": {
+    "沈照晚": {
+      "abilities_resources": [
+        "算账本事",
+        "三张草稿纸藏枕下"
+      ],
+      "goal": "交账过关，保住后手",
+      "identity": "沈家二小姐，19岁，契约抵债人，住寝殿偏室",
+      "knowledge": [
+        "亏空三百两",
+        "每笔多报一半"
+      ],
+      "location": "寝殿偏室",
+      "open_threads": [
+        "缺三页",
+        "瞒报清算"
+      ],
+      "relationships": [
+        "裴戾：瞒报待清算",
+        "周嬷嬷：防备攻防"
+      ],
+      "state": "熬三日，抱缺页账册哭"
+    },
+    "裴戾": {
+      "abilities_resources": [
+        "北境军权",
+        "契约"
+      ],
+      "goal": "听全账目，验她交不交底",
+      "identity": "摄政王，25岁，掌北境军",
+      "knowledge": [
+        "她没交底（大概率看出）"
+      ],
+      "location": "寝殿偏室门口",
+      "open_threads": [
+        "缺页谁撕"
+      ],
+      "relationships": [
+        "沈照晚：纵容破例"
+      ],
+      "state": "查岗纵容，推门问算清了"
+    }
+  },
+  "context": {
+    "active_character_names": [
+      "沈照晚",
+      "裴戾"
+    ],
+    "continuity_risks": [
+      "沈成文是否真欠军饷未揭示，勿提前定性",
+      "表哥的信是三个月后场景伏笔"
+    ],
+    "long_term_constraints": [
+      "强制爱+双洁+训诫，男主前期恶劣后期老婆脑",
+      "女主19岁已成年，男主25岁，年龄差六岁",
+      "契约五条规矩：不离府、不见外男、不联系沈家、王爷的话是规矩、背叛者死",
+      "父债三十万两军饷，以女抵债，债清契约解除",
+      "寝殿三条：没叫不许出声、没允许不许碰屋里东西、睡哪由王爷定",
+      "新规矩：哭可以，不许哭着求别人，求只能求裴戾",
+      "王府在北境封地，京城是后期地图，勿写明日到京"
+    ],
+    "next_chapter_commitments": [
+      "第6章：交账对质，缺页追查，瞒报清算，周嬷嬷攻防。"
+    ],
+    "position": {
+      "scene": "交账前发现账册缺三页，裴戾推门问算清了",
+      "story_time": "回府第三夜，寝殿偏室",
+      "volume": "第一卷",
+      "volume_start_chapter": 1
+    },
+    "recent_chapters": [
+      {
+        "chapter": 3,
+        "summary": "沐浴验看送寝殿立规矩；她跪求期限并脱口算出三千一百二十五年，他克制收手睡榻边扔药瓶，章末揭叔父来信称沈家没有她这个女儿。"
+      },
+      {
+        "chapter": 4,
+        "summary": "回北境王府，周嬷嬷安排后罩房跪训试探；沈照晚脱口算出冬炭虚报六两，裴戾当众护短改住寝殿偏室，夜里扔采买账册限三日算清。"
+      },
+      {
+        "chapter": 5,
+        "summary": "三日算账：每笔多报一半，全年账面九百实价六百亏空三百，每笔有周嬷嬷画押但缺原始票据；她瞒报只交冬炭，第三夜发现账册末三页被撕。"
+      }
+    ]
+  },
+  "foreshadow": {
+    "F001": {
+      "id": "F001",
+      "importance": "高",
+      "planned_resolution_chapter": null,
+      "planted_chapter": 1,
+      "status": "已埋",
+      "summary": "表哥的信：三个月后沈照晚私藏表哥来信被裴戾烧掉受罚。",
+      "updated_chapter": 1
+    },
+    "F002": {
+      "id": "F002",
+      "importance": "高",
+      "planned_resolution_chapter": null,
+      "planted_chapter": 1,
+      "status": "已埋",
+      "summary": "沈成文三十万两军饷债真假未明，裴戾以女抵债。",
+      "updated_chapter": 1
+    },
+    "F003": {
+      "id": "F003",
+      "importance": "高",
+      "planned_resolution_chapter": null,
+      "planted_chapter": 2,
+      "status": "已埋",
+      "summary": "契约五条规矩，后续逐条破例是上位者低头刻度；第3章已破例：睡榻边、扔药瓶。",
+      "updated_chapter": 3
+    },
+    "F004": {
+      "id": "F004",
+      "importance": "中",
+      "planned_resolution_chapter": null,
+      "planted_chapter": 3,
+      "status": "已埋",
+      "summary": "王府衣裙合身得像照她尺寸裁好，别院备齐女子衣物，暗示他早有准备，是否早知替嫁未揭。",
+      "updated_chapter": 3
+    },
+    "F005": {
+      "id": "F005",
+      "importance": "高",
+      "planned_resolution_chapter": null,
+      "planted_chapter": 3,
+      "status": "已埋",
+      "summary": "算账谈判种子发芽：第4章当众算出冬炭虚报六两，得三日账册任务。",
+      "updated_chapter": 4
+    },
+    "F006": {
+      "id": "F006",
+      "importance": "高",
+      "planned_resolution_chapter": null,
+      "planted_chapter": 1,
+      "status": "已埋",
+      "summary": "叔父两头吃：明面替嫁保家产，暗地卖掉沈照晚，事后称病死；翻案线仇人。",
+      "updated_chapter": 1
+    },
+    "F007": {
+      "id": "F007",
+      "importance": "高",
+      "planned_resolution_chapter": null,
+      "planted_chapter": 3,
+      "status": "已埋",
+      "summary": "叔父来信到王府称沈家没有沈照晚这个女儿，断亲逼她无退路。",
+      "updated_chapter": 3
+    },
+    "F008": {
+      "id": "F008",
+      "importance": "高",
+      "planned_resolution_chapter": null,
+      "planted_chapter": 4,
+      "status": "已埋",
+      "summary": "采买亏空三百两确定，每笔多报一半，周嬷嬷画押，缺原始票据一环。",
+      "updated_chapter": 5
+    },
+    "F009": {
+      "id": "F009",
+      "importance": "中",
+      "planned_resolution_chapter": null,
+      "planted_chapter": 4,
+      "status": "已埋",
+      "summary": "周嬷嬷夜里窗外久站，背后之人未揭（侧妃旧部不说破）。",
+      "updated_chapter": 4
+    },
+    "F010": {
+      "id": "F010",
+      "importance": "高",
+      "planned_resolution_chapter": null,
+      "planted_chapter": 5,
+      "status": "已埋",
+      "summary": "账册最后三页被齐根撕去，撕口新，缺页内容未揭，周嬷嬷有踩点嫌疑未定性。",
+      "updated_chapter": 5
+    },
+    "F011": {
+      "id": "F011",
+      "importance": "高",
+      "planned_resolution_chapter": null,
+      "planted_chapter": 5,
+      "status": "已埋",
+      "summary": "她瞒报三百两只交冬炭，踩瞒报先罚与欺骗者死两条规矩，待裴戾清算或默许。",
+      "updated_chapter": 5
+    }
+  },
+  "imported_through_chapter": 0,
+  "last_committed_chapter": 5,
+  "schema_version": 4,
+  "state_revision": 7,
+  "timeline": {
+    "E001": {
+      "characters": [
+        "沈照晚",
+        "裴戾"
+      ],
+      "first_recorded_chapter": 1,
+      "id": "E001",
+      "objective_fact": "沈照晚私藏表哥信件被裴戾当面烧掉，跪地受罚。",
+      "reader_knowledge": "读者先知三个月后她已在王府受制于人。",
+      "reveal_chapter": 1,
+      "reveal_status": "部分揭示",
+      "story_time": "三个月后，摄政王府寝殿夜",
+      "updated_chapter": 1
+    },
+    "E002": {
+      "characters": [
+        "沈照晚",
+        "裴戾"
+      ],
+      "first_recorded_chapter": 1,
+      "id": "E002",
+      "objective_fact": "沈照晚被替嫁送往北境，逃亡后跪求裴戾，被要求二选一。",
+      "reader_knowledge": "读者知救她的人就是未婚夫兼债主。",
+      "reveal_chapter": 1,
+      "reveal_status": "已揭示",
+      "story_time": "三个月前，北境官道雨夜",
+      "updated_chapter": 1
+    },
+    "E003": {
+      "characters": [
+        "沈照晚",
+        "裴戾"
+      ],
+      "first_recorded_chapter": 2,
+      "id": "E003",
+      "objective_fact": "老葛被杀，沈照晚签契约，五条规矩生效。",
+      "reader_knowledge": "读者知她再无退路，今晚要进寝殿。",
+      "reveal_chapter": 2,
+      "reveal_status": "已揭示",
+      "story_time": "三个月前，别院雨夜",
+      "updated_chapter": 2
+    },
+    "E004": {
+      "characters": [
+        "沈照晚",
+        "裴戾"
+      ],
+      "first_recorded_chapter": 3,
+      "id": "E004",
+      "objective_fact": "沈照晚睡榻边熬过第一夜，裴戾宣布明日回北境王府。",
+      "reader_knowledge": "读者知他今晚没打算碰她，克制是甜点。",
+      "reveal_chapter": 3,
+      "reveal_status": "已揭示",
+      "story_time": "三个月前，别院寝殿深夜",
+      "updated_chapter": 3
+    },
+    "E005": {
+      "characters": [
+        "沈照晚",
+        "裴戾",
+        "周嬷嬷"
+      ],
+      "first_recorded_chapter": 4,
+      "id": "E005",
+      "objective_fact": "沈照晚进府算账露脸，住寝殿偏室，接采买账册。",
+      "reader_knowledge": "读者知周嬷嬷在盯她，账册是考验也是机会。",
+      "reveal_chapter": 4,
+      "reveal_status": "已揭示",
+      "story_time": "回府当日，北境王府",
+      "updated_chapter": 4
+    },
+    "E006": {
+      "characters": [
+        "沈照晚",
+        "裴戾",
+        "周嬷嬷"
+      ],
+      "first_recorded_chapter": 5,
+      "id": "E006",
+      "objective_fact": "沈照晚算出亏空三百两，第三夜交账前发现账册缺三页。",
+      "reader_knowledge": "读者知她瞒报且有人撕页，交账对质在即。",
+      "reveal_chapter": 5,
+      "reveal_status": "已揭示",
+      "story_time": "回府后三日，寝殿偏室",
+      "updated_chapter": 5
+    }
+  },
+  "wordcount_records": {
+    "1": {
+      "actual": 1598,
+      "author_range": {
+        "max": 2500,
+        "min": 2000
+      },
+      "body_sha256": "3df6134e8ea353e083a158979126825719e83fdec49063176019b85742fac204",
+      "metric": "visible_chars_v1",
+      "resolution": "accepted_current_length",
+      "status": "under",
+      "target": 2200
+    },
+    "2": {
+      "actual": 1245,
+      "author_range": {
+        "max": 2500,
+        "min": 2000
+      },
+      "body_sha256": "9a8447f98adac6881e3253d85066126c0f8c14bd49387a39d602f017f9b934fb",
+      "metric": "visible_chars_v1",
+      "resolution": "accepted_current_length",
+      "status": "under",
+      "target": 2200
+    },
+    "3": {
+      "actual": 2291,
+      "author_range": {
+        "max": 2500,
+        "min": 2000
+      },
+      "body_sha256": "408b16d2f56c6fd165740699e2147f1c3cefb4fe970e3606c64a2b17b6c8b963",
+      "metric": "visible_chars_v1",
+      "resolution": "within_user_band",
+      "status": "internal_pass",
+      "target": 2200
+    },
+    "4": {
+      "actual": 2114,
+      "author_range": {
+        "max": 2500,
+        "min": 2000
+      },
+      "body_sha256": "0261b04110c20b9b7cfcdcd2f0ce610cd52b34ffe737340eea411f3bb3aab58e",
+      "metric": "visible_chars_v1",
+      "resolution": "within_user_band",
+      "status": "internal_pass",
+      "target": 2200
+    },
+    "5": {
+      "actual": 2157,
+      "author_range": {
+        "max": 2500,
+        "min": 2000
+      },
+      "body_sha256": "1815fc2f0fe1b2ccbc6206862af2dcedcb292f3d553130646787e5c321f76ad7",
+      "metric": "visible_chars_v1",
+      "resolution": "within_user_band",
+      "status": "internal_pass",
+      "target": 2200
+    }
+  }
+}

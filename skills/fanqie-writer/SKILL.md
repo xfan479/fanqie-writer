@@ -1,9 +1,9 @@
 ---
 name: fanqie-writer
-description: 番茄小说 2026 算法对齐 + 合规防封长篇写作全流程（SOP 3.2）。集成「新人小号黑马 Outlier 对标 + 选题精算（情绪底盘×三正交×六维打分）+ 四维深层去 AI 味与防二次 AI 味 + 个人语言指纹锚定 + EAAR 单变量复盘」：涵盖开新书立项、对标拆骨、差异化微创新选题、核心设定与三层状态账本、五卷总纲、10 章滚动细纲、原生身体感知动作流正文、毒舌责编盲审门禁、Python 量化审计与 10 章上传打包。支持男频与女频双通道。
+description: 番茄小说 2026 算法对齐 + 合规防封长篇写作全流程（SOP 3.3）。集成「新人小号黑马 Outlier 对标 + 选题精算（情绪底盘×三正交×六维打分）+ 结构化伏笔/双时间线事务追踪（tracking_commit + storyctl）+ 四维深层去 AI 味与 story-deslop 精修闭环 + 个人语言指纹锚定 + EAAR 单变量复盘」：涵盖开新书立项、对标拆骨、差异化微创新选题、核心设定与结构化追踪、五卷总纲、10 章滚动细纲、原生身体感知动作流正文、毒舌责编盲审门禁、Python + Node.js 双引擎量化审计与 10 章上传打包。支持男频与女频双通道。
 ---
 
-# 番茄爆款写作全流程（SOP 3.2 · 黑马对标 + 选题精算 + 深层去AI味 + 合规防封版）
+# 番茄爆款写作全流程（SOP 3.3 · 黑马对标 + 选题精算 + 伏笔事务追踪 + 去AI味精修版）
 
 > **核心升级理念**：
 > 1. **倒置内容方程（学小号黑马，不学大神基本盘）**：优先拆解**新人/非头部作者跑出的异常黑马书（Outlier）**，用 3 本黑马的一行三元组 `[Hook | Format | Angle]` 聚类共识配方，再过 **“差异化微创新三选二卡口”** 杀出重围。
@@ -16,6 +16,8 @@ description: 番茄小说 2026 算法对齐 + 合规防封长篇写作全流程�
 - [algorithm-and-compliance.md](./references/algorithm-and-compliance.md)（2026 算法漏斗、首秀阈值、防封 6 底线）
 - [tags-library.md](./references/tags-library.md)（男女频标签库、多书名 A/B 公式、高点击简介模板）
 - [topic-selection.md](./references/topic-selection.md)（选题精算手册：情绪底盘、需求证据、三正交、评分卡、决策表与数据回验）
+- [tracking-protocol.md](./references/tracking-protocol.md)（结构化伏笔/角色快照/双时间线追踪协议，`Node.js 18+` 事务入账与防漂移校验；示例见 `./references/tracking-example/`）
+- 配套去 AI 味精修 Skill：`../story-deslop/SKILL.md`（表达层/用笔层/单场局部因果三层精修 + `check-ai-patterns.js` / `check-degeneration.js` / `normalize-punctuation.js`）
 
 ---
 
@@ -26,20 +28,28 @@ description: 番茄小说 2026 算法对齐 + 合规防封长篇写作全流程�
 ```text
 《书名》/
 ├── 00-对标拆骨报告.md          ← Step 0：对标书骨架拆解 + 差异化避坑清单
-├── 00-动态状态账本.md          ← Step 2 初始化，每满 5 章热更新（三层记忆，≤ 4500 字）
+├── 00-动态状态账本.md          ← （旧书兼容 / 文风样板段与个人语言指纹卡存放处）
 ├── 01-选题方案.md              ← Step 1：选题精算（3 选 1）+ 六维得分卡 + 盲审记录 + 首屏样稿 + 差异化声明 + 数据回验
 ├── 02-核心设定集.md            ← Step 2：架空词表 + 金手指阶梯 + 知情矩阵 + 身体反应库
 ├── 03-五卷总纲.md              ← Step 3：300 章（5 卷 × 60 章）总纲 + 前 20 章防爆锁
 ├── 发布包.md                   ← Step 6：精准标签 + 3 组 A/B 书名 + 高点击简介 + 3:4 封面提示词
-├── fanqie.config.json          ← （可选）本书审计阈值，脚本自动向上查找
-└── 第1卷/
-    ├── 细纲-01-10.md           ← Step 4：每 10 章一轮（5 章单元 + 四钩轮换 + 段评槽点标注）
-    ├── 细纲-11-20.md
-    ├── 正文/
-    │   ├── 第001章_标题.md     ← Step 5：首行「第X章 标题」，净字数 2100–2350 字
-    │   └── ...
-    └── 待上传_第001-010章.txt  ← Step 7：经 merge_and_verify.py 校验通过的合并上传包
+├── fanqie.config.json          ← （可选）本书审计阈值，Python 脚本自动向上查找
+├── 大纲/
+│   ├── 细纲_第001-010章.md     ← Step 4：每 10 章一轮（含「字数目标：2200」「字数范围：2000-2600」，供 storyctl 校验）
+│   └── 细纲_第011-020章.md
+├── 正文/
+│   ├── 第001章_标题.md         ← Step 5：首行「第X章 标题」，净字数 2100–2350 字
+│   └── ...
+├── 追踪/                       ← Step 2 初始化，脚本自动派生（不要手改派生视图，详阅 tracking-protocol.md）
+│   ├── _tracking-state.json    ← 唯一主数据（事务锁 + revision + body_sha256）
+│   ├── 上下文.md               ← 7 栏状态卡（写新章前必读）
+│   ├── 伏笔.md                 ← 伏笔清单 F001 起（埋设章/回收章/状态/重要度）
+│   ├── 角色状态/               ← 核心角色快照（身份/位置/资产/关系/已知/未结）
+│   ├── 逐章记录/               ← 每章净变化 delta
+│   └── 时间线/                 ← 作者真相.md + 读者已知.md（双时间线防穿帮）
+└── 待上传_第001-010章.txt      ← Step 7：经 merge_and_verify.py 校验通过的合并上传包
 ```
+> 若延续已有旧书的 `第1卷/正文/` 与纯手工 `00-动态状态账本.md` 目录结构，Python 脚本与工作流继续完全兼容；**新开长篇优先启用 `正文/` + `大纲/` + `追踪/` 事务追踪体系**，防吃书、防漏伏笔、防改旧章后状态漂移。
 
 ---
 
@@ -114,7 +124,13 @@ description: 番茄小说 2026 算法对齐 + 合规防封长篇写作全流程�
 4. **核心角色档案 + 专属身体反应词库**：前 10 章核心出场人物严格控制在 **4–5 人内**，避开“霍/裴/傅/沈/顾”等高频撞车姓氏。为每人绑定 **3 个专属生理/微动作习惯**（用于正文替代心理描写）。
 5. **反派微破绽与初期资产账**：为关键伪装反派设计 2–3 个**只露给读者看、主角暂未察觉的小破绽**，提前拉起悬疑张力。
 
-同步初始化 `00-动态状态账本.md`（三层结构，总篇幅始终控制在 3,000–4,500 字内）：
+同步初始化追踪状态：
+- **推荐（Node.js 18+ 事务伏笔追踪）**：按 [tracking-protocol.md](./references/tracking-protocol.md) 第二节生成 `{书目录}/.story/work/init.json`，运行：
+  ```bash
+  node ~/.gemini/config/plugins/fanqie-writer/skills/fanqie-writer/scripts/tracking_commit.js init --project "<书目录>" --input "<书目录>/.story/work/init.json"
+  ```
+  自动派生 `追踪/_tracking-state.json`、`追踪/上下文.md`（7 栏状态卡）、`追踪/伏笔.md`、`追踪/角色状态/` 与 `追踪/时间线/`（`作者真相.md` / `读者已知.md`）。仍保留 `00-动态状态账本.md` 的「本书文风样板段与个人语言指纹卡」段落用于锁文风。
+- **无 Node.js 或延续旧书时**：初始化极简三层 `00-动态状态账本.md`（总篇幅控制在 3,000–4,500 字内）：
 ```markdown
 # 《书名》动态状态账本
 
@@ -150,7 +166,7 @@ description: 番茄小说 2026 算法对齐 + 合规防封长篇写作全流程�
 
 ## Step 4：10 章滚动细纲（四钩轮换 + 段评槽点前置）
 
-**严禁一口气盲写 60 章细纲**！按 `01-10` → `11-20` → `21-30` 滚动推进，写入 `第X卷/细纲-XX-XX.md`：
+**严禁一口气盲写 60 章细纲**！按 `01-10` → `11-20` → `21-30` 滚动推进，写入 `大纲/细纲_第001-010章.md`（或单章 `大纲/细纲_第001章.md`，旧书兼容 `第X卷/细纲-XX-XX.md`）。每章标题使用 `## 第 N 章 ...` 并在细纲内注明 `字数目标：2200` 与 `字数范围：2000-2600`（以便 `storyctl.js` 自动识别字数带）：
 1. **黄金三章铁律**（仅 `01-10` 轮）：
    - **第 1 章**：明确写出 **前 100 字入场动作/对话** + **第 300 字首屏翻页悬念** + 具象委屈/生存死线；
    - **第 2 章**：冲突中自然亮出金手指与趣味规则；
@@ -163,15 +179,15 @@ description: 番茄小说 2026 算法对齐 + 合规防封长篇写作全流程�
 
 ## Step 5：双闸门正文创作（四件套读档 + 动作流直出 + 脚本审计 + 责编盲审）
 
-### 5.1 撰写前读档（严格四件套）
+### 5.1 撰写前读档（严格精简包）
 写第 `N` 章时，**严禁扫描整个 `正文/` 目录**，仅读取：
-1. `02-核心设定集.md`
-2. `00-动态状态账本.md`
+1. `02-核心设定集.md`（及本书文风样板段与个人语言指纹卡）
+2. **已启用结构化追踪时**：`追踪/上下文.md`（7 栏状态卡）+ `追踪/伏笔.md` + 本章出场角色对应的 `追踪/角色状态/*.md` + 上一章末尾 500–800 字（未启用追踪的旧书则读 `00-动态状态账本.md`）
 3. `第 N 章完整细纲`
 4. `第 N+1 章细纲标题与开场第 1 条`
 
 ### 5.2 正文直出 6 条铁律
-每章落盘为 `第X卷/正文/第XXX章_标题.md`：
+每章落盘为 `正文/第XXX章_标题.md`（旧书兼容 `第X卷/正文/第XXX章_标题.md`）：
 1. **格式与字数**：首行固定为 `第N章 章节标题`（无 `#`），空一行起正文；净正文 **2,100–2,350 字**（硬红线 `2,000–2,600` 字）；单段 **≤ 110 字（硬上限 ≤ 125 字）**。
 2. **身体感知动作流（Show, don't tell）**：彻底禁用“她想/她觉得/她判断/她知道/她意识到/心中暗道”；用角色的**专属身体应激动作**、环境感官与对手微破绽展示情绪。
 3. **听书友好与高对话节奏**：多用短句与生活化口语，长短句交错（避免机器切片式等长段落），对话占比建议 **30%–55%**，单句尽量 ≤ 40 字，朗读不拗口。
@@ -182,24 +198,35 @@ description: 番茄小说 2026 算法对齐 + 合规防封长篇写作全流程�
    - **防二次 AI 味与克制边界**：严禁写出「我认。这不是…，是…」式装酷短句；句长方差仅作观察，严禁为了凑方差硬砍短句；删空话后绝不编造假细节，缺生活质感处标注 `[待作者补真实生活细节]`。
 6. **精准截断**：写到细纲规定的章末钩子画面/台词立刻停笔，不偷跑下章戏，不写升华总结。
 
-### 5.3 落盘必过脚本审计（第一闸门）
-每写完 1 批（建议第 1–3 章单独先跑，后续每 3–5 章一批），立即执行本插件内置审计脚本：
+### 5.3 落盘必过双引擎脚本审计 + `story-deslop` 精修（第一闸门）
+每写完 1 批（建议第 1–3 章单独先跑，后续每 3–5 章一批），依次执行脚本审计：
 
-```bash
-# macOS / Linux（Windows 将 python3 换为 python，~ 换为 %USERPROFILE%）
-python3 ~/.gemini/config/plugins/fanqie-writer/skills/fanqie-writer/scripts/audit_chapter.py "<章节文件或正文目录路径>" --markdown
-```
-- 古言/历史架空类追加 `--historical-fictional` 开启真实朝代/敏感词防穿帮检测；
-- 心理直白词只查**叙述文字**，对白与【】心声里的「我觉得/我想」不计；`物理/瞬间/顶级` 为软黑名单（单章 ≥ 3 次才 FAIL）；
-- 男频/小字数章节等需要不同阈值时，在书目录放 `fanqie.config.json`（命令行参数优先）：
-  ```json
-  {
-    "min_chars": 2000, "max_chars": 2600, "sweet_min": 2100, "sweet_max": 2350,
-    "warn_para_len": 110, "hard_para_len": 125, "soft_blacklist_fail": 3,
-    "historical_fictional": true, "extra_blacklist": [], "allow_words": ["物理"]
-  }
-  ```
-- 任何出现 `FAIL` 的章节必须**当场定点改写并复跑至全员 `PASS`**。
+1. **番茄算法红线审计（Python，必跑）**：
+   ```bash
+   # macOS / Linux（Windows 将 python3 换为 python，~ 换为 %USERPROFILE%）
+   python3 ~/.gemini/config/plugins/fanqie-writer/skills/fanqie-writer/scripts/audit_chapter.py "<章节文件或正文目录路径>" --markdown
+   ```
+   - 古言/历史架空类追加 `--historical-fictional` 开启真实朝代/敏感词防穿帮检测；
+   - 心理直白词只查**叙述文字**，对白与【】心声里的「我觉得/我想」不计；`物理/瞬间/顶级` 为软黑名单（单章 ≥ 3 次才 FAIL）；
+   - 男频/小字数章节等需要不同阈值时，在书目录放 `fanqie.config.json`（命令行参数优先）：
+     ```json
+     {
+       "min_chars": 2000, "max_chars": 2600, "sweet_min": 2100, "sweet_max": 2350,
+       "warn_para_len": 110, "hard_para_len": 125, "soft_blacklist_fail": 3,
+       "historical_fictional": true, "extra_blacklist": [], "allow_words": ["物理"]
+     }
+     ```
+2. **深度 AI 腔 + 退化 + 标点体检（Node.js 18+，推荐必跑）**：
+   ```bash
+   # 启用了 追踪/ 的新书（一站式查字数带 / 31类AI腔 / 文本退化 / 标点规范）
+   node ~/.gemini/config/plugins/fanqie-writer/skills/fanqie-writer/scripts/storyctl.js chapter check --project "<书目录>" --chapter N --plain
+   # 或对任意单章独立运行去 AI 味扫描与标点清洗
+   node ~/.gemini/config/plugins/fanqie-writer/skills/story-deslop/scripts/check-ai-patterns.js --check --mode=long --respect-skip --fail-on=review_required "<章节文件>"
+   node ~/.gemini/config/plugins/fanqie-writer/skills/story-deslop/scripts/check-degeneration.js --check --fail-on=review_required "<章节文件>"
+   node ~/.gemini/config/plugins/fanqie-writer/skills/story-deslop/scripts/normalize-punctuation.js --mode=long "<章节文件>"
+   ```
+   - 命中 `review_required` 或读者体感发僵/有水戏时，调用本插件内置的 **`story-deslop`** Skill 按「表达层 / 用笔层 / 单场局部因果」三层精修（只清真 AI 腔与三层同义复述，保护爽感与已定剧情，绝不逐词一刀切）。
+- 任何出现 `FAIL` 或 `blocked` 的章节必须**当场定点改写并复跑至通过**。
 
 ### 5.4 三大节点必过毒舌责编盲审（第二闸门）
 在以下 3 个生死节点，**必须调用 `fanqie-editor` 子 Agent 独立盲审**（传入书名、简介、对标拆骨报告、核心设定与目标章节正文）：
@@ -207,8 +234,18 @@ python3 ~/.gemini/config/plugins/fanqie-writer/skills/fanqie-writer/scripts/audi
 2. **第 10 章定稿后（2 万字申签前）**：复核签约吸引力、人设稳定度与去 AI 机械味；提醒作者本人通读润色并注入生活化小细节。
 3. **第 40 章定稿后（8 万字点推荐前）**：保护珍贵的 3 次推荐评估机会，排查前 40 章节奏掉档、憋屈点与 10 万字首秀爆发力。
 
-### 5.5 达到 5 章阈值自动热存档
-单次会话写满 **5 章** 或累计正文超 **11,000 字** 或上下文近 **50%** 时，立即停笔并热更新 `00-动态状态账本.md` 的三层内容，提示用户 `/compact` 或开新窗。
+### 5.5 逐章事务入账 & 5 章阈值换窗
+- **每写完并通过 1 章（已启用 `追踪/` 时）**：立即事务入账，杜绝手写账本遗漏伏笔与时间线错位（详阅 [tracking-protocol.md](./references/tracking-protocol.md)）：
+  ```bash
+  # 1. 生成草稿（已提交旧章自动进入 revision 模式）
+  node ~/.gemini/config/plugins/fanqie-writer/skills/fanqie-writer/scripts/tracking_commit.js draft --project "<书目录>" --chapter N
+  # 2. 填写 .story/work/第NNN章/tracking.json（本章结果、角色净变化、伏笔 Fxxx 埋设/推进/回收、作者真相/读者已知双时间线、下章承诺）
+  # 3. 事务提交并自动重建 追踪/上下文.md、追踪/伏笔.md、追踪/角色状态/、追踪/时间线/
+  node ~/.gemini/config/plugins/fanqie-writer/skills/fanqie-writer/scripts/storyctl.js chapter commit --project "<书目录>" --chapter N --input "<书目录>/.story/work/第NNN章/tracking.json"
+  # 4. 定期跑一致性校验防漂移
+  node ~/.gemini/config/plugins/fanqie-writer/skills/fanqie-writer/scripts/tracking_commit.js check --project "<书目录>"
+  ```
+- **达到换窗阈值（每 5 章 / 累计正文超 11,000 字 / 上下文近 50%）**：立即停笔，确保本章追踪已 `commit`（旧书则热更新 `00-动态状态账本.md` 三层内容），并提示用户 `/compact` 或开新窗。
 
 ---
 

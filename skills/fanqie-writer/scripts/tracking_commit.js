@@ -89,7 +89,7 @@ const RETIRED_TRACKING_PATHS = [
 const RETIRED_ARCHIVE_DIR = '_旧追踪存档';
 
 const RECOUNT_HINT =
-  '修订请用 story-long-write 的 storyctl.js chapter commit（带外用 chapter accept-current-length）' +
+  '修订请用 tracking_commit.js draft 生成 revision 草稿后再用 tracking_commit.js commit ' +
   '提交同一份事务，它会重新计数并清理本章工作目录';
 
 const DRAFT_LIMITS = {
@@ -2102,7 +2102,7 @@ function checkProject(project, { strict = false, warningsOut = null, driftWarnin
         const message =
           `第${chapter}章正文（${path.basename(bodyPath)}）的 body_sha256 与已提交追踪记录不一致` +
           `（记录 ${record.body_sha256.slice(0, 12)}…，现为 ${currentSha.slice(0, 12)}…；` +
-          '提交后正文被修改，请用 storyctl.js chapter commit 以 mode=revision 重新计数并同步追踪）';
+          '提交后正文被修改，请用 tracking_commit.js draft + commit 以 mode=revision 重新计数并同步追踪）';
         driftWarnings.push({
           type: 'body_sha256_drift',
           chapter,
@@ -2110,7 +2110,7 @@ function checkProject(project, { strict = false, warningsOut = null, driftWarnin
           recorded_sha256: record.body_sha256,
           current_sha256: currentSha,
           message,
-          prompt: `请核对第${chapter}章正文改动并运行 storyctl.js chapter commit（mode=revision）重新计数并同步追踪。`,
+          prompt: `请核对第${chapter}章正文改动并运行 tracking_commit.js draft + commit（mode=revision）重新计数并同步追踪。`,
         });
         emit(`WARNING: ${message}`, { error: true });
       }
@@ -2588,7 +2588,7 @@ function main(argv = process.argv.slice(2)) {
           `这是修订，但本章逐章记录缺失或读不了（追踪/逐章记录/第${padChapter(args.chapter)}章.md），delta 没有预填：` +
           '按修订后正文把本章完整记录整份写上（结果、承诺、角色变化、伏笔、时间线、约束），没写的项不会进记录。' +
           '角色快照、伏笔、时间线写截至最新已写章的当前值（已有核心角色的当前快照见 snapshot_files）；已兑现的长期约束/连贯性风险可从 context 删掉并把原文放进 delta.retired_context_items（角色退役仍仅限 append）。' +
-          '正文改过就用 story-long-write 的 storyctl.js chapter commit 提交（重新计数并清理本章工作目录）。' +
+          '正文改过就用 tracking_commit.js commit 提交（重新计数并清理本章工作目录）。' +
           '不要从脚本源码或 state 文件里另找格式。';
       } else if (document.mode === 'revision') {
         fill =
@@ -2596,7 +2596,7 @@ function main(argv = process.argv.slice(2)) {
           '记录里的核心角色快照已放进 character_snapshots，其他核心角色当前快照见 snapshot_files）。对照修订后正文逐项改：仍成立的原样保留，' +
           '被推翻的删掉或改写，新增的补上；不要清空后只写改动，没写的项会从本章记录里消失。' +
           '角色快照、伏笔、时间线改成截至最新已写章的当前值；已兑现的长期约束/连贯性风险可从 context 删掉并把原文放进 delta.retired_context_items（角色退役仍仅限 append）。' +
-          '正文改过就用 story-long-write 的 storyctl.js chapter commit 提交（重新计数并清理本章工作目录）。' +
+          '正文改过就用 tracking_commit.js commit 提交（重新计数并清理本章工作目录）。' +
           '不要从脚本源码或 state 文件里另找格式。';
         if (prefillNotes.length) {
           fill += `没能预填：${prefillNotes.join('；')}。`;

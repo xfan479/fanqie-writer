@@ -4,7 +4,7 @@
 
 ## 脚本提示怎样进入语义判断
 
-脚本仅作线索，`advisory` 非硬门槛；`review_required` 优先改写，确有功能可留或登 `.deslop-whitelist`（加粗项高频 `review_required`，短篇按 `short-deslop.md`）：
+脚本仅作线索，`advisory` 非硬门槛；`review_required` 优先改写，确有功能可留或登 `.deslop-whitelist`（加粗项高频 `review_required`）：
 
 | 脚本提示类别 | 语义判断重点 |
 |---|---|

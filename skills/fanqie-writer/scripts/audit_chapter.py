@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""番茄小说章节硬红线与四维深层去AI味/合规量化审计器（零外部依赖 · SOP 3.1）
+"""番茄小说章节硬红线与平台结构量化审计器（零外部依赖）
+
+职责边界：
+- 本脚本只校验番茄平台硬红线与竖屏/听书结构指标；
+- AI 句式/去味、模型退化（复读/截断/工程词/审查拼音）与标点清洗统一交由 story-deslop 负责。
 
 检查维度：
 1. 首行格式校验（「第X章 标题」，无 Markdown # 前缀）
-2. 净字数甜点区检查（目标 2100-2350，硬区间 2000-2600）
+2. 净字数甜点区与红线检查（目标 2100-2350，硬区间 2000-2600）
 3. 手机竖屏段落长度检查（>110 警告，>125 红线 FAIL）
 4. 连续无对话纯描写块检查（>220 字告警）
-5. AI 高频黑名单词清零 + 阈值化排比翻案句式（「不是…而是…」单章 ≥2 次 FAIL，1 次 WARN 核查虚空立靶）
-6. 四维深层伪人逻辑与二次 AI 味检测（占位符逻辑/虚空立靶/单字无参照比较/承诺陪伴导师腔/重动词抽象宾语/情绪跳步/翻译腔/失真小数/二次 AI 味 FAIL）
-7. 心理直白说明词（作者替角色思考）清零检查
-8. 句长节奏观察（仅作观察，防硬砍短句长出二次 AI 味）与听书拗口长句检查
-9. 对话占比与段首重复率检查
-10. 第 1 章“首页见山”（前 100 字入场 + 第 300 字首屏钩子）专项检查
-11. 弱“态度宣告”章末钩子预警
-12. 基础合规防封与（可选）架空朝代穿帮检查
+5. 对话占比、听书超长句（>48 字）与段首连续重复检查
+6. 第 1 章“首页见山”（前 100 字入场 + 220-360 字首屏钩子）专项检查
+7. 章末弱“态度宣告”钩子预警
+8. 平台内容安全高危红线（FAIL）、隐性限流敏感词（WARN）与（可选）架空朝代穿帮检查（FAIL）
 
 可选配置：在书目录（或其上 4 级内任一目录）放置 fanqie.config.json 覆盖默认阈值，
-命令行参数优先于配置文件。可用键见 DEFAULT_SETTINGS。
+命令行参数优先于配置文件。
 
 退出码：0 = 全部通过（PASS / WARN）；1 = 存在红线失败项（FAIL）；2 = 参数/路径/配置错误
 """
@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import os
 import re
 import statistics
@@ -36,7 +35,7 @@ CN_NUM_CHARS = "0-9０-９零〇一二三四五六七八九十百千万两"
 CHAPTER_HEADER_RE = re.compile(rf"^第[{CN_NUM_CHARS}]+章\s+\S+")
 CHAPTER_NUM_RE = re.compile(rf"第([{CN_NUM_CHARS}]+)章")
 DIALOGUE_RE = re.compile(r"[“\"「『]([^”\"」』]+)[”\"」』]")
-INNER_VOICE_RE = re.compile(r"【[^】\n]*】")
+SENTENCE_SPLIT_RE = re.compile(r"[。！？!?…\n]+")
 
 CONFIG_FILENAME = "fanqie.config.json"
 DEFAULT_SETTINGS: dict[str, Any] = {
@@ -46,98 +45,11 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "sweet_max": 2350,
     "warn_para_len": 110,
     "hard_para_len": 125,
-    "soft_blacklist_fail": 3,
+    "soft_blacklist_fail": 3,  # 兼容旧配置文件保留字段，不触发冲突规则
     "historical_fictional": False,
     "extra_blacklist": [],
     "allow_words": [],
 }
-SENTENCE_SPLIT_RE = re.compile(r"[。！？!?…\n]+")
-
-# 硬黑名单：命中 1 次即 FAIL
-AI_BLACKLIST = [
-    "极其",
-    "极度",
-    "恐怖如斯",
-    "倒吸一口凉气",
-    "倒吸了一口凉气",
-    "死寂",
-    "一潭死水",
-    "嘴角勾起",
-    "勾起一抹",
-    "眼底闪过一丝",
-    "眼中闪过一丝",
-    "不易察觉",
-    "宛如",
-    "仿佛",
-    "总而言之",
-    "毫无疑问",
-    "空气中弥漫着",
-    "时间仿佛静止",
-    "石破天惊",
-    "血液冻结",
-    "理智烧成灰烬",
-    "大理石青砖",
-]
-
-# 软黑名单：有正常用法（物理老师/瞬间移动/顶级食材），单章累计 ≥ soft_blacklist_fail 次才 FAIL，否则 WARN
-SOFT_BLACKLIST = [
-    "物理",
-    "瞬间",
-    "顶级",
-]
-
-# 阈值化排比翻案句式（单章 2200 字内 1 次 WARN 核查虚空立靶，≥2 次 FAIL）
-AI_PATTERN_THRESHOLD = [
-    ("排比翻案(不是…而是…)", re.compile(r"不是[^。！？\n]{1,22}[，,]?\s*而是")),
-    ("排比套话(不仅…更是…)", re.compile(r"不仅[^。！？\n]{1,22}[，,]?\s*更是")),
-    ("排比套话(既是…又是…)", re.compile(r"既是[^。！？\n]{1,22}[，,]?\s*又是")),
-]
-
-# 四维深层伪人逻辑与二次 AI 味检测
-SECONDARY_AI_PATTERNS = [
-    ("二次AI味(我认+不是…是…)", re.compile(r"我认[。！!，, ]*(?:这)?不是[^，。！？\n]{1,16}[，, ]*(?:而)?是")),
-    ("二次AI味(装酷定义反差)", re.compile(r"不是[^，。！？\n]{1,10}[“\"「]?写[”\"」]?出来的.{0,6}是[^，。！？\n]{1,10}[“\"「]?长[”\"」]?出来的")),
-]
-
-PROMISE_MENTOR_PATTERNS = [
-    ("承诺认错腔", re.compile(r"(?:这账我认|我先接住|这话我收下了)")),
-    ("空心陪伴腔", re.compile(r"(?:睡吧[，, ]*我守着|你去[，, ]*我跟|我不拦你[，, ]*也不催你)")),
-    ("导师点评爹味", re.compile(r"(?:这句话稳|接得漂亮|这话我不接|是别人告诉你的[，, ]*还是你自己想明白的)")),
-]
-
-EMOTION_LEAP_PATTERNS = [
-    ("情绪跳步(怕，但更怕)", re.compile(r"[怕痛累苦恨][，, ]*但更(?:怕|多的是|痛|深的是)")),
-    ("情绪跳步(难过/累+升华)", re.compile(r"(?:难过[，, ]*但更多的是释然|累[，, ]*但值得)")),
-    ("情绪跳步(不是不X，是Y)", re.compile(r"不是不[爱想怕恨懂][，, ]*是")),
-]
-
-DEEP_PSEUDO_PATTERNS = [
-    ("占位符逻辑句", re.compile(r"(?:中间一环|最终落点|两头都不沾|连起来的那条线|在逻辑上却)")),
-    ("虚空立靶否定", re.compile(r"(?:没有[^，。！？\n]{1,14}[，, ]*不等于|别把顺序读反|看似[^，。！？\n]{1,14}实则)")),
-    ("无参照质感比较", re.compile(r"(?:比刚才[稳轻重沉平直]|比之前那版[稳轻重沉平直])")),
-    ("重动词配抽象宾语", re.compile(r"(?:死死锁住|掰开揉碎|一刀切开.{0,4}(?:表象|表面|真相)|戳人肺管子)")),
-    ("失真精度小数", re.compile(r"(?<!\d)\d+\.[1-46-9]\s*秒")),
-]
-
-TRANSLATIONESE_PATTERNS = [
-    ("翻译腔(对于…来说)", re.compile(r"对于[^，。！？\n]{1,12}来说")),
-    ("翻译腔(当…时)", re.compile(r"当[^，。！？\n]{2,18}时[，, ]")),
-    ("书面冗余(基于/进行)", re.compile(r"基于[^，。！？\n]{1,12}(?:进行|开展|实现)")),
-]
-
-PSYCH_TELLING_PATTERNS = [
-    re.compile(r"[她他我]想[了着道，,：:]"),
-    re.compile(r"[她他我]觉得"),
-    re.compile(r"[她他我]判断"),
-    re.compile(r"[她他我]意识到"),
-    re.compile(r"[她他我]突然明白"),
-    re.compile(r"[她他我]终于明白"),
-    re.compile(r"心中暗[道想忖]"),
-    re.compile(r"心里暗[道想忖]"),
-    re.compile(r"内心[权衡分析盘算]"),
-    re.compile(r"脑[海子]里闪过"),
-    re.compile(r"在心里[默默暗暗]?[想算盘]"),
-]
 
 WEAK_ENDING_PATTERNS = [
     re.compile(r"(绝不|绝不会|绝对不会|不会轻易)放过"),
@@ -208,11 +120,6 @@ def parse_chapter_number(text: str) -> int | None:
     """从文件名或首行中解析「第X章」章号（支持阿拉伯/全角/中文数字）。"""
     m = CHAPTER_NUM_RE.search(text or "")
     return chinese_to_int(m.group(1)) if m else None
-
-
-def strip_dialogue(para: str) -> str:
-    """去掉引号对白与【】心声，只保留叙述文字（角色台词里说「我觉得」是正常口语）。"""
-    return INNER_VOICE_RE.sub("【】", DIALOGUE_RE.sub("“”", para))
 
 
 def find_config(start: Path) -> Path | None:
@@ -291,6 +198,7 @@ def audit_single_file(
     extra_blacklist: list[str] | None = None,
     allow_words: list[str] | None = None,
 ) -> dict[str, Any]:
+    _ = soft_blacklist_fail  # 保留参数签名兼容旧调用
     raw = read_text_auto(path).replace("\r\n", "\n").replace("\r", "\n")
     lines = [ln.strip() for ln in raw.split("\n")]
     non_empty = [ln for ln in lines if ln]
@@ -323,7 +231,7 @@ def audit_single_file(
     elif not (sweet_min <= net_chars <= sweet_max):
         warnings.append(f"净正文 {net_chars} 字（在红线内，甜点区建议 {sweet_min}-{sweet_max} 字）")
 
-    # 单段长度检查
+    # 竖屏单段长度检查
     hard_long_paras = []
     warn_long_paras = []
     for i, p in enumerate(body_paras, start=1):
@@ -352,80 +260,14 @@ def audit_single_file(
     if long_desc_blocks > 0:
         warnings.append(f"检测到 {long_desc_blocks} 处连续 >220 字无对话/无心声纯描写块，建议切入动作或台词")
 
-    # AI 黑名单词 + 阈值化排比翻案 + 四维深层伪人逻辑与二次 AI 味检查
+    # 作者自定义禁用词（可选，通过 fanqie.config.json 的 extra_blacklist 配置）
     allow = set(allow_words or [])
-    hard_words = [w for w in dict.fromkeys(AI_BLACKLIST + list(extra_blacklist or [])) if w and w not in allow]
-    blacklist_hits: list[dict[str, Any]] = []
-    for kw in hard_words:
-        blacklist_hits.extend(find_snippets(body_paras, re.compile(re.escape(kw)), f"黑名单:{kw}"))
-    soft_blacklist_hits: list[dict[str, Any]] = []
-    for kw in SOFT_BLACKLIST:
-        if kw in allow:
-            continue
-        soft_blacklist_hits.extend(find_snippets(body_paras, re.compile(re.escape(kw)), f"软黑名单:{kw}"))
-    if len(soft_blacklist_hits) >= soft_blacklist_fail:
-        fails.append(f"软黑名单词（物理/瞬间/顶级）单章累计 {len(soft_blacklist_hits)} 处（红线 < {soft_blacklist_fail} 处）")
-    elif soft_blacklist_hits:
-        warnings.append(f"软黑名单词出现 {len(soft_blacklist_hits)} 处，核查是否为 AI 腔用法（正常名词用法可加入 allow_words）")
-    # 破折号滥用检查
-    dash_count = body_text.count("——")
-    if dash_count > 12:
-        warnings.append(f"破折号「——」偏多（共 {dash_count} 处，建议 ≤ 12 处，防机械腔）")
-    if blacklist_hits:
-        fails.append(f"命中 AI 高频黑名单 {len(blacklist_hits)} 处")
-
-    pattern_hits: list[dict[str, Any]] = []
-    for label, pat in AI_PATTERN_THRESHOLD:
-        pattern_hits.extend(find_snippets(body_paras, pat, label))
-    if len(pattern_hits) >= 2:
-        fails.append(f"单章排比/翻案句式超标（共 {len(pattern_hits)} 处，硬红线单章 < 2 处）")
-    elif pattern_hits:
-        warnings.append(f"单章出现 1 处「{pattern_hits[0]['match']}」：核查是否虚空立靶（反驳没人说过的观点）")
-
-    secondary_ai_hits: list[dict[str, Any]] = []
-    for label, pat in SECONDARY_AI_PATTERNS:
-        secondary_ai_hits.extend(find_snippets(body_paras, pat, label))
-    if secondary_ai_hits:
-        fails.append(f"命中二次 AI 味装酷短句模板 {len(secondary_ai_hits)} 处，必须拆骨架重写")
-
-    promise_mentor_hits: list[dict[str, Any]] = []
-    for label, pat in PROMISE_MENTOR_PATTERNS:
-        promise_mentor_hits.extend(find_snippets(body_paras, pat, label))
-    if len(promise_mentor_hits) >= 2:
-        fails.append(f"单章命中空心承诺腔/陪伴腔/导师爹味 {len(promise_mentor_hits)} 处（缺乏铺垫极其出戏）")
-    elif promise_mentor_hits:
-        warnings.append(f"检测到 1 处承诺腔/陪伴腔/导师爹味（{promise_mentor_hits[0]['match']}），建议改为自然具体行动")
-
-    emotion_leap_hits: list[dict[str, Any]] = []
-    for label, pat in EMOTION_LEAP_PATTERNS:
-        emotion_leap_hits.extend(find_snippets(body_paras, pat, label))
-    if len(emotion_leap_hits) >= 2:
-        fails.append(f"单章情绪跳步过密（{len(emotion_leap_hits)} 处「怕，但更怕/不是不…是…」）：角色当众自我解剖，补真实停顿或嘴硬动作")
-    elif emotion_leap_hits:
-        warnings.append(f"检测到 1 处情绪跳步（{emotion_leap_hits[0]['match']}），建议补角色消化情绪的微动作")
-
-    deep_pseudo_hits: list[dict[str, Any]] = []
-    for label, pat in DEEP_PSEUDO_PATTERNS:
-        deep_pseudo_hits.extend(find_snippets(body_paras, pat, label))
-    if len(deep_pseudo_hits) >= 3:
-        fails.append(f"单章深层伪人表达（占位符逻辑/虚空立靶/无参照比较/重动词抽象宾语）累计 {len(deep_pseudo_hits)} 处超标")
-    elif deep_pseudo_hits:
-        warnings.append(f"检测到 {len(deep_pseudo_hits)} 处深层伪人表达（占位符逻辑/虚空立靶/重动词抽象宾语/失真小数），建议拆骨架重写")
-
-    trans_hits: list[dict[str, Any]] = []
-    for label, pat in TRANSLATIONESE_PATTERNS:
-        trans_hits.extend(find_snippets(body_paras, pat, label))
-    if len(trans_hits) >= 3:
-        warnings.append(f"单章翻译腔/书面结构偏密（共 {len(trans_hits)} 处「对于…来说/当…时/基于…进行」），建议改回口语顺叙")
-
-    # 心理直白说明词检查
-    # 只查叙述文字：对白与【】心声里角色说「我觉得/我想」属于正常口语
-    narration_paras = [strip_dialogue(p) for p in body_paras]
-    psych_hits: list[dict[str, Any]] = []
-    for pat in PSYCH_TELLING_PATTERNS:
-        psych_hits.extend(find_snippets(narration_paras, pat, "心理直白词"))
-    if psych_hits:
-        fails.append(f"命中作者替角色思考/心理直白词 {len(psych_hits)} 处（请改用身体动作或外部观察）")
+    custom_words = [w for w in dict.fromkeys(extra_blacklist or []) if w and w not in allow]
+    custom_blacklist_hits: list[dict[str, Any]] = []
+    for kw in custom_words:
+        custom_blacklist_hits.extend(find_snippets(body_paras, re.compile(re.escape(kw)), f"自定义禁词:{kw}"))
+    if custom_blacklist_hits:
+        fails.append(f"命中本书自定义禁词 {len(custom_blacklist_hits)} 处")
 
     # 合规红线初筛
     compliance_hits: list[dict[str, Any]] = []
@@ -437,15 +279,19 @@ def audit_single_file(
     historical_hits: list[dict[str, Any]] = []
     if historical_fictional:
         for kw in REAL_HISTORICAL_DYNASTIES:
+            if kw in allow:
+                continue
             historical_hits.extend(find_snippets(body_paras, re.compile(re.escape(kw)), f"真实历史词:{kw}"))
         if historical_hits:
             fails.append(f"架空设定模式下检测到 {len(historical_hits)} 处真实历史朝代/名物词，请替换为架空词表")
 
     throttle_hits: list[dict[str, Any]] = []
     for kw in THROTTLE_SENSITIVE_WORDS:
+        if kw in allow:
+            continue
         throttle_hits.extend(find_snippets(body_paras, re.compile(re.escape(kw)), f"隐性限流/错词:{kw}"))
     if throttle_hits:
-        warnings.append(f"检测到 {len(throttle_hits)} 处番茄推流高敏/常识错词（如造反/狗皇帝/发卖官窑），易触发隐性限流或读者出戏")
+        warnings.append(f"检测到 {len(throttle_hits)} 处番茄推流高敏/常识错词（如造反/狗皇帝/发卖官窑），易触发隐性限流或出戏")
 
     # 对话占比与听书节奏
     dial_chars = sum(count_net_chars(m.group(1)) for m in DIALOGUE_RE.finditer(body_text))
@@ -453,15 +299,11 @@ def audit_single_file(
     if dialogue_ratio < 0.20:
         warnings.append(f"对话占比较低（{dialogue_ratio:.1%}），建议提升至 30%-55% 以适配番茄听书与爽文节奏")
 
-    # 句长多样性 (Burstiness) 与拗口长句
     sentences = [count_net_chars(s) for s in SENTENCE_SPLIT_RE.split(body_text) if count_net_chars(s) >= 2]
     avg_sent_len = round(statistics.mean(sentences), 1) if sentences else 0.0
-    std_sent_len = round(statistics.pstdev(sentences), 1) if len(sentences) > 1 else 0.0
     long_sentences = [s for s in sentences if s > 48]
     if len(long_sentences) >= 4:
         warnings.append(f"存在 {len(long_sentences)} 句超长句（>48 字），朗读听书易卡顿，建议拆分短句")
-    if sentences and std_sent_len < 6.0:
-        warnings.append(f"【仅作观察】句长方差偏低（σ={std_sent_len}）：先查是否连续多句骨架雷同；切忌为了拉高方差硬砍成装酷短句（易长出二次 AI 味）")
 
     # 段首重复率检测
     consecutive_same_start = 0
@@ -480,7 +322,7 @@ def audit_single_file(
             prev_start = head
             consecutive_same_start = 1
     if max_same_start_run >= 3:
-        warnings.append(f"出现连续 {max_same_start_run} 段以同一字开头，建议变化起手动作打破模板感")
+        warnings.append(f"出现连续 {max_same_start_run} 段以同一字开头，建议变化起手打破模板感")
 
     # 章末弱“态度宣告”检查
     tail_text = "\n".join(body_paras[-2:]) if len(body_paras) >= 2 else body_text
@@ -497,8 +339,7 @@ def audit_single_file(
     chapter_no = parse_chapter_number(header) if header_ok else None
     if chapter_no is None:
         chapter_no = parse_chapter_number(path.name)
-    is_ch1 = chapter_no == 1
-    if is_ch1:
+    if chapter_no == 1:
         compact = re.sub(r"\s+", "", body_text)
         first_100 = compact[:100]
         page1_tail = compact[220:360]
@@ -527,22 +368,11 @@ def audit_single_file(
             "max_para_len": max((count_net_chars(p) for p in body_paras), default=0),
             "dialogue_ratio": dialogue_ratio,
             "avg_sentence_len": avg_sent_len,
-            "sentence_len_std": std_sent_len,
-            "deep_ai_count": len(secondary_ai_hits) + len(promise_mentor_hits) + len(emotion_leap_hits) + len(deep_pseudo_hits),
-            "dash_count": dash_count,
             "ch1_first_page": ch1_check,
         },
         "details": {
             "hard_long_paras": hard_long_paras,
-            "blacklist_hits": blacklist_hits,
-            "soft_blacklist_hits": soft_blacklist_hits,
-            "pattern_hits": pattern_hits,
-            "secondary_ai_hits": secondary_ai_hits,
-            "promise_mentor_hits": promise_mentor_hits,
-            "emotion_leap_hits": emotion_leap_hits,
-            "deep_pseudo_hits": deep_pseudo_hits,
-            "translationese_hits": trans_hits,
-            "psych_hits": psych_hits,
+            "custom_blacklist_hits": custom_blacklist_hits,
             "compliance_hits": compliance_hits,
             "historical_hits": historical_hits,
             "throttle_hits": throttle_hits,
@@ -559,18 +389,17 @@ def collect_files(target: Path) -> list[Path]:
         num = parse_chapter_number(p.name)
         return (num if num is not None else 10**9, p.name)
 
-    # 按章号排序，避免未补零时「第10章」排在「第2章」前面
     return sorted(candidates, key=sort_key)
 
 
 def render_markdown(reports: list[dict[str, Any]], config_path: Path | None = None) -> str:
-    lines = ["# 番茄小说章节量化审计报告", ""]
+    lines = ["# 番茄小说章节硬红线审计报告", ""]
     passed = sum(1 for r in reports if r["status"] != "FAIL")
     failed = len(reports) - passed
     lines.append(f"- **审计章节数**：{len(reports)}（通过 {passed} / 未通过 {failed}）")
     lines.append(f"- **阈值配置**：{config_path if config_path else '内置默认值'}")
     lines.append("")
-    lines.append("| 文件 | 状态 | 净字数 | 最大段长 | 对话占比 | 句长σ | 失败项 | 警告项 |")
+    lines.append("| 文件 | 状态 | 净字数 | 最大段长 | 对话占比 | 均句长 | 失败项 | 警告项 |")
     lines.append("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |")
     for r in reports:
         m = r.get("metrics", {})
@@ -578,7 +407,7 @@ def render_markdown(reports: list[dict[str, Any]], config_path: Path | None = No
         lines.append(
             f"| {Path(r['file']).name} | {icon} | {m.get('net_chars', 0)} | "
             f"{m.get('max_para_len', 0)} | {m.get('dialogue_ratio', 0):.1%} | "
-            f"{m.get('sentence_len_std', 0)} | {len(r['fails'])} | {len(r['warnings'])} |"
+            f"{m.get('avg_sentence_len', 0)} | {len(r['fails'])} | {len(r['warnings'])} |"
         )
     for r in reports:
         if r["fails"] or r["warnings"]:
@@ -590,15 +419,7 @@ def render_markdown(reports: list[dict[str, Any]], config_path: Path | None = No
                 lines.append(f"- 🟡 **WARN**：{w}")
             d = r.get("details", {})
             for key, title in [
-                ("blacklist_hits", "黑名单命中明细"),
-                ("soft_blacklist_hits", "软黑名单命中明细"),
-                ("secondary_ai_hits", "二次 AI 味命中明细"),
-                ("pattern_hits", "排比/翻案句式明细"),
-                ("promise_mentor_hits", "承诺/陪伴/导师腔明细"),
-                ("emotion_leap_hits", "情绪跳步明细"),
-                ("deep_pseudo_hits", "深层伪人表达明细"),
-                ("translationese_hits", "翻译腔/书面结构明细"),
-                ("psych_hits", "心理直白词明细"),
+                ("custom_blacklist_hits", "自定义禁词命中明细"),
                 ("compliance_hits", "合规高危词明细"),
                 ("historical_hits", "真实历史词明细"),
                 ("throttle_hits", "隐性限流/错词明细"),
@@ -631,7 +452,7 @@ def add_threshold_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--sweet-max", type=int, help="甜点区上限（默认 2350）")
     parser.add_argument("--warn-para", type=int, help="单段字数告警线（默认 110）")
     parser.add_argument("--hard-para", type=int, help="单段字数硬上限（默认 125）")
-    parser.add_argument("--soft-fail", type=int, help="软黑名单单章 FAIL 阈值（默认 3）")
+    parser.add_argument("--soft-fail", type=int, help="（兼容旧参数，已交由 story-deslop 处理）")
     parser.add_argument("--historical-fictional", action="store_true", default=None, help="开启全架空古言/历史穿帮词检测")
 
 
@@ -649,7 +470,7 @@ def threshold_overrides(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="番茄小说章节硬红线与去AI味量化审计脚本")
+    parser = argparse.ArgumentParser(description="番茄小说章节硬红线与平台结构审计脚本")
     parser.add_argument("target", help="单个章节文件（.md/.txt）或包含章节的正文目录")
     add_threshold_args(parser)
     parser.add_argument("--markdown", action="store_true", help="输出 Markdown 报告（默认输出 JSON）")

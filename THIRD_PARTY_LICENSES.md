@@ -6,11 +6,8 @@
 - **Included files**:
   - `skills/story-deslop/`（`SKILL.md` 适配自原版，`references/` 与 `scripts/` 源自上游）
   - `skills/fanqie-writer/references/tracking-protocol.md`
-  - `skills/fanqie-writer/references/tracking-example/`
   - `skills/fanqie-writer/scripts/tracking_commit.js`
-  - `skills/fanqie-writer/scripts/storyctl.js`（仅调整去 AI 味脚本相对路径解析以复用 `skills/story-deslop/scripts/`）
   - `skills/fanqie-writer/scripts/wordcount_core.js`
-  - `skills/fanqie-writer/scripts/long_write_utils.js`
 
 ```text
 MIT License

@@ -16,15 +16,15 @@ metadata: {"openclaw":{"source":"https://github.com/zenstory-ai/oh-story"}}
 - **不越界审大故事**：核心卖点、付费卡点、平台留存、跨章设定一致性、长线伏笔与大纲归 `fanqie-editor` 盲审与 `fanqie-writer` 主流程。第三层只修**单场内因 AI 懒惰导致的局部断层/机械解释**（前句拿走下句还在、一句内态度无过渡 180 度翻转、旁白硬盖章代中间动作、机械解释显而易见因果）；遇需改核心事件、决定、胜负、关系走向或补大设定的真剧情硬伤，**不扩写重构方案**，只标一句「此处疑似缺剧情依据，建议先交 `fanqie-editor` 盲审或回到 `fanqie-writer` 主流程调整」。
 - 可直接修表达、删三层同义复述与冗余、拆概述回现场、补单场承接，同时保护伏笔、人物选择与揭露顺序；**严禁擅自改已有角色名**（套名在立项建卡拦）。不靠加微动作、空镜摆设或硬造冲突制造「真人感」；准确直写情绪、角色盘算与功能停顿均可保留，不套固定句长或删减率。
 - 只要求检测时只出诊断不改稿；说「去AI味」「这篇太AI了」按改稿处理。作者报告用白话、原文位置与读感后果，不写检测类别名或脚本字段。
-- 长篇（有 `正文/` 与 `追踪/`）涉及剧情/结局修改转 `fanqie-writer` 按 `mode=revision` 同步追踪（见 `../fanqie-writer/references/tracking-protocol.md`）；只修表达、用笔与单场承接可直接改，有追踪字段变动或正文已入账时再跑 `tracking_commit.js draft` + `storyctl.js chapter commit` 同步 `body_sha256`。接收 `fanqie-editor` 结论只取可定位的纯文字/用笔点。
+- 长篇（已启用 `追踪/`）涉及剧情/结局修改转 `fanqie-writer` 按 `mode=revision` 同步追踪（见 `../fanqie-writer/references/tracking-protocol.md`）；只修表达、用笔与单场承接可直接改，有追踪字段变动或正文已入账时再跑 `tracking_commit.js draft` + `tracking_commit.js commit` 同步 `body_sha256`。接收 `fanqie-editor` 结论只取可定位的纯文字/用笔点。
 
 ## 去味流程
 
 ### Phase 1：读原文与三层扫描
 
-主会话按作者与项目约定确定篇幅，未指定时读梗概、正文和章节结构判断。路径用于定位书目录，文件名不决定篇幅。短篇必读 [references/short-deslop.md](references/short-deslop.md)，其规则覆盖表优先于通用默认值。
+主会话按作者与项目约定确定篇幅，默认按长篇（`MODE=long`）执行；如显式指定短篇再传 `MODE=short`。
 
-读取 [references/deslop-guide.md](references/deslop-guide.md)（含表达/用笔/局部因果三层方法与 deslop-guide.md「按检测类别或问题限定范围」）；脚本命中非自明类别时按需查 [references/signal-index.md](references/signal-index.md)，需核对具体词条时再查 [references/banned-words.md](references/banned-words.md)。通读本次正文并按需查相关前文/已定设计，不整读无关全书；资料缺失标明未知。多章时逐章跑完 Phase 1–4 再进下一章。
+读取 [references/deslop-guide.md](references/deslop-guide.md)（含表达/用笔/局部因果三层方法与按问题限定范围）；脚本命中非自明类别时按需查 [references/signal-index.md](references/signal-index.md)，需核对具体词条时再查 [references/banned-words.md](references/banned-words.md)。通读本次正文并按需查相关前文/已定设计，不整读无关全书；资料缺失标明未知。多章时逐章跑完 Phase 1–4 再进下一章。
 
 本地正文先预检（在本 skill 根执行，正文用绝对路径）。下列 `MODE` 换成已判定的 `short`（含独立正文和任意文件名）或 `long`，长短篇分批运行：
 
@@ -43,7 +43,7 @@ node scripts/check-ai-patterns.js --check --fail-on=review_required --mode=MODE 
 ## 检查结果
 - 表达：{实际问题 / 未发现明显问题 / 本次未检查}
 - 用笔：{实际问题 / 未发现明显问题 / 本次未检查}
-- 局部因果：{单场局部断层 / 未发现明显问题 / 疑似剧情硬伤（转 `/story-review`）/ 本次未检查}
+- 局部因果：{单场局部断层 / 未发现明显问题 / 疑似剧情硬伤（转 `fanqie-editor`）/ 本次未检查}
 
 | 位置与原文 | 读起来有什么问题 | 建议怎样处理 |
 |---|---|---|
@@ -66,7 +66,7 @@ node scripts/check-degeneration.js --check --fail-on=review_required <正文文�
 ```
 
 - 退出 1 为有 `review_required` 或 `blocking`，退出 2 为命令/文件错。
-- 句式与退化 `review_required`（含屏蔽拼音/作者元信息行）优先自然改写，确需保留可说明理由（长篇提交传 `--ack <rule-id>:<理由>`）或登记白名单；退化 `blocking`（复读/打转/截断/占位符/粗体残留/工程词）必须重写受损段再核对事实。
+- 句式与退化 `review_required`（含屏蔽拼音/作者元信息行）优先自然改写，确需保留可说明理由或登记 `.deslop-whitelist` 白名单；退化 `blocking`（复读/打转/截断/占位符/粗体残留/工程词）必须重写受损段再核对事实。
 - 语义改完且无硬阻断后整理标点（完整去味跑脚本；局部修改只在范围内人工修）：
 
 ```bash
@@ -84,7 +84,7 @@ node scripts/normalize-punctuation.js --mode=MODE <正文文件...>
 ## 改稿结果
 - 表达：{改了什么；保留了哪些有效写法；未查则写本次未检查}
 - 用笔：{压缩/展开处及原因；未查则写本次未检查}
-- 局部因果：{已修单场承接与笔误；遇剧情硬伤已标明转 `/story-review` 或写作 skill；未查则写本次未检查}
+- 局部因果：{已修单场承接与笔误；遇剧情硬伤已标明转 `fanqie-editor` 或写作 skill；未查则写本次未检查}
 
 ### 代表性改动
 {少量改前/改后对照与读感变化；无修改不列。}
